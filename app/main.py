@@ -39,7 +39,7 @@ app.mount("/img", StaticFiles(directory=core.IMG_DIR), name="img")
 
 @app.exception_handler(ApiError)
 async def api_error(_, e: ApiError):
-    return JSONResponse({"detail": e.code}, status_code=e.status)
+    return JSONResponse({"detail": e.code, **e.extra}, status_code=e.status)
 
 
 # ---------- auth ----------
@@ -82,10 +82,11 @@ async def config():
     with conn() as c:
         st = core.get_settings(c)
         promos = core.list_promos(c, active_only=True)
+        dv = core.get_delivery(c)
     banner = promos[0] if promos else None
     return {"promo": banner, "cats": st["cats"], "kinds": [{"key": k["key"], "image": k["image"]} for k in st["kinds"]],
-            "shop_name": core.SHOP_NAME, "promo_code": banner["code"] if banner else "", "promo_percent": banner["percent"] if banner else 0, "courier_fee": core.COURIER_FEE,
-            "free_from": core.FREE_SHIPPING_FROM, "click_enabled": core.CLICK_ENABLED}
+            "shop_name": core.SHOP_NAME, "promo_code": banner["code"] if banner else "", "promo_percent": banner["percent"] if banner else 0, "courier_fee": dv["courier_fee"],
+            "free_from": dv["free_from"], "delivery": dv, "click_enabled": core.CLICK_ENABLED}
 
 
 @app.get("/api/products")
@@ -141,12 +142,14 @@ async def create_order(body: OrderIn, bg: BackgroundTasks, user=Depends(auth)):
 
 class PromoIn(BaseModel):
     code: str = Field(max_length=30)
+    subtotal: int | None = Field(default=None, ge=0)
 
 
 @app.post("/api/promo/check")
 async def promo_check(body: PromoIn, user=Depends(auth)):
     with conn() as c:
-        return {"code": body.code.strip().upper(), "percent": core.check_promo(c, body.code, user["id"])}
+        pct, min_sum = core.check_promo(c, body.code, user["id"], body.subtotal)
+    return {"code": body.code.strip().upper(), "percent": pct, "min_sum": min_sum}
 
 
 @app.get("/api/orders/mine")
@@ -232,11 +235,12 @@ async def admin_meta(_=Depends(admin)):
         used_cats = {r[0] for r in c.execute("SELECT DISTINCT cat FROM products")}
         used_kinds = {r[0] for r in c.execute("SELECT DISTINCT kind FROM products")}
         promos = core.list_promos(c)
+        dv = core.get_delivery(c)
     for x in st["cats"]:
         x["used"] = x["key"] in used_cats
     for x in st["kinds"]:
         x["used"] = x["key"] in used_kinds
-    return dict(st, promos=promos, shop_name=core.SHOP_NAME, statuses=core.STATUSES)
+    return dict(st, promos=promos, delivery=dv, shop_name=core.SHOP_NAME, statuses=core.STATUSES)
 
 
 class NameIn(BaseModel):
@@ -311,6 +315,7 @@ async def admin_kind_icon(key: str, file: UploadFile = File(...), _=Depends(admi
 class PromoItem(BaseModel):
     code: str = Field(max_length=20)
     percent: int = Field(ge=1, le=90)
+    min_sum: int = Field(default=0, ge=0, le=100_000_000)
     first_only: bool = True
     active: bool = True
 
@@ -330,8 +335,8 @@ async def admin_set_promos(body: list[PromoItem], _=Depends(admin)):
     with conn() as c:
         c.execute("DELETE FROM promos")
         for i, p in enumerate(body):
-            c.execute("INSERT INTO promos(code, percent, first_only, active, pos) VALUES(?,?,?,?,?)",
-                      (p.code, p.percent, int(p.first_only), int(p.active), i))
+            c.execute("INSERT INTO promos(code, percent, first_only, active, pos, min_sum) VALUES(?,?,?,?,?,?)",
+                      (p.code, p.percent, int(p.first_only), int(p.active), i, p.min_sum))
     return {"ok": True}
 
 
@@ -361,6 +366,24 @@ async def admin_cleanup_orders(body: CleanupIn, _=Depends(admin)):
     with conn() as c:
         n = _forget_orders(c, "status=?", (body.status,))
     return {"deleted": n}
+
+
+class DeliveryIn(BaseModel):
+    courier_on: bool
+    pickup_on: bool
+    courier_fee: int = Field(ge=0, le=10_000_000)
+    free_from: int = Field(ge=0, le=100_000_000)
+    time_uz: str = Field(default="", max_length=40)
+    time_ru: str = Field(default="", max_length=40)
+
+
+@app.put("/api/admin/settings/delivery")
+async def admin_set_delivery(body: DeliveryIn, _=Depends(admin)):
+    if not body.courier_on and not body.pickup_on:
+        raise ApiError("need_delivery")
+    with conn() as c:
+        core.set_setting(c, "delivery", body.model_dump())
+    return {"ok": True}
 
 
 class SizesIn(BaseModel):

@@ -60,10 +60,11 @@ LEGACY_CATS = ("tee", "shirt", "pants", "hoodie", "jacket", "shoes")
 
 
 class ApiError(Exception):
-    def __init__(self, code, status=400):
+    def __init__(self, code, status=400, **extra):
         super().__init__(code)
         self.code = code
         self.status = status
+        self.extra = extra
 
 
 # ---------- database ----------
@@ -108,6 +109,9 @@ def init_db():
         c.execute("CREATE TABLE IF NOT EXISTS promos(code TEXT PRIMARY KEY, percent INTEGER, first_only INTEGER DEFAULT 1, active INTEGER DEFAULT 1, pos INTEGER DEFAULT 0)")
         c.execute("CREATE TABLE IF NOT EXISTS seen_customers(tg_id INTEGER PRIMARY KEY)")
         ocols = {r[1] for r in c.execute("PRAGMA table_info(orders)")}
+        pcols = {r[1] for r in c.execute("PRAGMA table_info(promos)")}
+        if "min_sum" not in pcols:
+            c.execute("ALTER TABLE promos ADD COLUMN min_sum INTEGER DEFAULT 0")
         if "promo" not in ocols:
             c.execute("ALTER TABLE orders ADD COLUMN promo TEXT DEFAULT ''")
         if not c.execute("SELECT value FROM settings WHERE key='promos_seeded'").fetchone():
@@ -264,11 +268,12 @@ async def notify_customer(o, tg_id, lang, key):
 # ---------- promo codes ----------
 def list_promos(c, active_only=False):
     q = "SELECT * FROM promos" + (" WHERE active=1" if active_only else "") + " ORDER BY pos, code"
-    return [{"code": r["code"], "percent": r["percent"], "first_only": bool(r["first_only"]), "active": bool(r["active"])}
-            for r in c.execute(q)]
+    return [{"code": r["code"], "percent": r["percent"], "first_only": bool(r["first_only"]), "active": bool(r["active"]),
+             "min_sum": r["min_sum"] or 0} for r in c.execute(q)]
 
 
-def check_promo(c, code, tg_id):
+def check_promo(c, code, tg_id, subtotal=None):
+    """Returns (percent, min_sum). Raises promo_bad, promo_used or promo_min."""
     r = c.execute("SELECT * FROM promos WHERE code=? AND active=1", ((code or "").strip().upper(),)).fetchone()
     if not r:
         raise ApiError("promo_bad")
@@ -277,7 +282,20 @@ def check_promo(c, code, tg_id):
         seen = c.execute("SELECT 1 FROM seen_customers WHERE tg_id=?", (tg_id,)).fetchone()
         if had or seen:
             raise ApiError("promo_used")
-    return r["percent"]
+    min_sum = r["min_sum"] or 0
+    if subtotal is not None and subtotal < min_sum:
+        raise ApiError("promo_min", min_sum=min_sum, percent=r["percent"])
+    return r["percent"], min_sum
+
+
+# ---------- delivery settings ----------
+def get_delivery(c):
+    row = c.execute("SELECT value FROM settings WHERE key='delivery'").fetchone()
+    d = {"courier_on": True, "pickup_on": True, "courier_fee": COURIER_FEE, "free_from": FREE_SHIPPING_FROM,
+         "time_uz": "30–60 daqiqada", "time_ru": "За 30–60 минут"}
+    if row:
+        d.update(json.loads(row[0]))
+    return d
 
 
 # ---------- pricing (the server is the only source of truth) ----------
@@ -300,8 +318,12 @@ def price_cart(c, items, delivery, promo, tg_id):
     discount = 0
     promo = (promo or "").strip().upper()
     if promo:
-        discount = round(subtotal * check_promo(c, promo, tg_id) / 100)
-    shipping = 0 if delivery == "pickup" or subtotal >= FREE_SHIPPING_FROM else COURIER_FEE
+        discount = round(subtotal * check_promo(c, promo, tg_id, subtotal)[0] / 100)
+    dv = get_delivery(c)
+    if not dv["courier_on" if delivery == "courier" else "pickup_on"]:
+        raise ApiError("delivery_off")
+    free = dv["free_from"] > 0 and subtotal >= dv["free_from"]
+    shipping = 0 if delivery == "pickup" or free else dv["courier_fee"]
     return out, subtotal, discount, shipping, subtotal - discount + shipping
 
 

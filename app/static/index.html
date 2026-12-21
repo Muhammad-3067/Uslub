@@ -238,7 +238,7 @@ var TX={
   all:'Hammasi',sortPop:'Ommabop',sortAsc:'Avval arzonlari',sortDesc:'Avval qimmatlari',anySize:'Har qanday oʻlcham',size:'Hajm',color:'Rang',from:'dan',
   cat:{coffee:'Kofe',cold:'Sovuq ichimliklar',tea:'Choy',dessert:'Shirinliklar',food:'Sendvichlar'},
   none:'Hech narsa topilmadi',cur:'soʻm',pickSize:'Hajmni tanlang',add:'Savatga qoʻshish',chart:'Oʻlchamlar jadvali',mat:'Material',
-  cart:'Savat',cartEmpty:'Savat boʻsh',toCatalog:'Katalogga qaytish',remove:'Oʻchirish',promo:'Promokod',apply:'Qoʻllash',promoOk:'Promokod qoʻllandi: -{p}%',promoBad:'Bunday promokod yoʻq',promoFirst:'Birinchi buyurtmaga -{p}%',promoAny:'Promokod bilan -{p}%',promoWait:'Tekshirilmoqda…',
+  cart:'Savat',cartEmpty:'Savat boʻsh',toCatalog:'Katalogga qaytish',remove:'Oʻchirish',promo:'Promokod',apply:'Qoʻllash',promoOk:'Promokod qoʻllandi: -{p}%',promoBad:'Bunday promokod yoʻq',promoFirst:'Birinchi buyurtmaga -{p}%',promoAny:'Promokod bilan -{p}%',promoWait:'Tekshirilmoqda…',promoMin:'Promokod {s}dan boshlab buyurtmaga amal qiladi. Yana {r} qoʻshing.',
   delivery:'Yetkazib berish',courier:'Kuryer',courierSub:'30–60 daqiqada',pickup:'Qahvaxonadan olib ketish',free:'Bepul',freeFrom:'100 000 soʻmdan boshlab bepul',
   sub:'Mahsulotlar',disc:'Chegirma',ship:'Yetkazib berish',total:'Jami',checkout:'Rasmiylashtirish',order:'Buyurtma',
   name:'Ismingiz',phone:'Telefon',addr:'Manzil',note:'Izoh (ixtiyoriy)',pay:'Toʻlov usuli',click:'Click orqali onlayn',cash:'Naqd pul, olganda',
@@ -249,7 +249,7 @@ var TX={
   all:'Все',sortPop:'Популярные',sortAsc:'Сначала дешевле',sortDesc:'Сначала дороже',anySize:'Любой размер',size:'Объём',color:'Цвет',from:'от',
   cat:{coffee:'Кофе',cold:'Холодные напитки',tea:'Чай',dessert:'Десерты',food:'Сэндвичи'},
   none:'Ничего не найдено',cur:'сум',pickSize:'Выберите объём',add:'В корзину',chart:'Таблица размеров',mat:'Материал',
-  cart:'Корзина',cartEmpty:'Корзина пуста',toCatalog:'В каталог',remove:'Удалить',promo:'Промокод',apply:'Применить',promoOk:'Промокод применён: −{p}%',promoBad:'Такого промокода нет',promoFirst:'−{p}% на первый заказ',promoAny:'−{p}% по промокоду',promoWait:'Проверяем…',
+  cart:'Корзина',cartEmpty:'Корзина пуста',toCatalog:'В каталог',remove:'Удалить',promo:'Промокод',apply:'Применить',promoOk:'Промокод применён: −{p}%',promoBad:'Такого промокода нет',promoFirst:'−{p}% на первый заказ',promoAny:'−{p}% по промокоду',promoWait:'Проверяем…',promoMin:'Промокод действует при заказе от {s}. Добавьте ещё на {r}.',
   delivery:'Доставка',courier:'Курьер',courierSub:'За 30–60 минут',pickup:'Самовывоз из кофейни',free:'Бесплатно',freeFrom:'Бесплатно от 100 000 сум',
   sub:'Товары',disc:'Скидка',ship:'Доставка',total:'Итого',checkout:'Оформить заказ',order:'Заказ',
   name:'Ваше имя',phone:'Телефон',addr:'Адрес',note:'Комментарий (по желанию)',pay:'Способ оплаты',click:'Онлайн через Click',cash:'Наличными при получении',
@@ -262,7 +262,7 @@ var TX={
 function load(k,d){try{var v=localStorage.getItem('gs:'+k);return v?JSON.parse(v):d}catch(e){return d}}
 function save(){try{localStorage.setItem('gs:lang',JSON.stringify(S.lang));localStorage.setItem('gs:cart',JSON.stringify(S.cart));localStorage.setItem('gs:fav',JSON.stringify(S.fav))}catch(e){}}
 var S={lang:load('lang','uz'),cat:'all',q:'',sort:'pop',fsize:'',onlyFav:false,cart:load('cart',[]),fav:load('fav',[]),orders:[],
-  promoCode:'',promoOk:false,promoBad:false,promoPct:0,promoErr:'',promoInput:'',delivery:'courier',payM:'click',form:{name:'',phone:'',addr:'',note:''},errs:{},sheet:null,order:null};
+  promoCode:'',promoOk:false,promoBad:false,promoPct:0,promoMin:0,promoErr:'',promoInput:'',delivery:'courier',payM:'click',form:{name:'',phone:'',addr:'',note:''},errs:{},sheet:null,order:null};
 if(S.lang!=='uz'&&S.lang!=='ru')S.lang='uz';
 var $=function(s){return document.querySelector(s)};
 function t(k){return TX[S.lang][k]}
@@ -364,8 +364,13 @@ function renderSelects(){
 /* ---------- cart math ---------- */
 function count(){return S.cart.reduce(function(a,l){return a+l.qty},0)}
 function subtotal(){return S.cart.reduce(function(a,l){var p=prod(l.id);return a+(p?unit(p,l.size)*l.qty:0)},0)}
-function discount(){return S.promoOk?Math.round(subtotal()*S.promoPct/100):0}
-function shipping(){if(S.delivery==='pickup')return 0;return subtotal()>=CFG.free_from?0:CFG.courier_fee}
+function promoActive(){return S.promoOk&&subtotal()>=(S.promoMin||0)}
+function discount(){return promoActive()?Math.round(subtotal()*S.promoPct/100):0}
+function DV(){return CFG.delivery||{courier_on:true,pickup_on:true,courier_fee:CFG.courier_fee,free_from:CFG.free_from,time_uz:'',time_ru:''}}
+function freeFromTxt(){var m=money(DV().free_from);return S.lang==='ru'?'Бесплатно от '+m:m+'dan boshlab bepul'}
+function isFree(){var d=DV();return d.free_from>0&&subtotal()>=d.free_from}
+function shipping(){if(S.delivery==='pickup')return 0;return isFree()?0:DV().courier_fee}
+function fixDelivery(){var d=DV();if(S.delivery==='courier'&&!d.courier_on)S.delivery='pickup';if(S.delivery==='pickup'&&!d.pickup_on)S.delivery='courier'}
 function total(){return subtotal()-discount()+shipping()}
 function renderPromoBanner(){var b=$('.promo'),pr=CFG.promo;if(!b)return;b.hidden=!pr;if(!pr)return;
   b.querySelector('b').textContent=t(pr.first_only?'promoFirst':'promoAny').replace('{p}',pr.percent);$('#promoCode').textContent=pr.code}
@@ -430,14 +435,14 @@ function viewCart(){
    '<div class="box"><div class="lbl" style="margin:0">'+t('promo')+'</div><div class="promo-row"><input class="inp" id="promo" value="'+esc(S.promoInput)+'" placeholder="'+esc(CFG.promo_code||t('promo'))+'" autocomplete="off" autocapitalize="characters"><button type="button" class="btn ghost" style="width:auto;padding:0 16px" data-a="promo">'+t('apply')+'</button></div>'+
    '<div id="promoMsg">'+promoMsg()+'</div></div>'+
    '<div class="box"><div class="lbl" style="margin:0">'+t('delivery')+'</div>'+
-    '<button type="button" class="opt" data-a="deliv" data-v="courier" aria-pressed="'+(S.delivery==='courier')+'"><i></i><div><b>'+t('courier')+'</b><span class="meta" style="margin:0;font-weight:500">'+t('courierSub')+'</span></div><span>'+(subtotal()>=CFG.free_from?t('free'):money(CFG.courier_fee))+'</span></button>'+
-    '<button type="button" class="opt" data-a="deliv" data-v="pickup" aria-pressed="'+(S.delivery==='pickup')+'"><i></i><div><b>'+t('pickup')+'</b></div><span>'+t('free')+'</span></button>'+
-    '<div class="meta">'+t('freeFrom')+'</div></div>'+
+    (DV().courier_on?'<button type="button" class="opt" data-a="deliv" data-v="courier" aria-pressed="'+(S.delivery==='courier')+'"><i></i><div><b>'+t('courier')+'</b>'+(DV()['time_'+S.lang]?'<span class="meta" style="margin:0;font-weight:500">'+esc(DV()['time_'+S.lang])+'</span>':'')+'</div><span>'+(isFree()||!DV().courier_fee?t('free'):money(DV().courier_fee))+'</span></button>':'')+
+    (DV().pickup_on?'<button type="button" class="opt" data-a="deliv" data-v="pickup" aria-pressed="'+(S.delivery==='pickup')+'"><i></i><div><b>'+t('pickup')+'</b></div><span>'+t('free')+'</span></button>':'')+
+    (DV().courier_on&&DV().free_from>0&&DV().courier_fee>0?'<div class="meta">'+freeFromTxt()+'</div>':'')+'</div>'+
    '</div><div class="sheet-f">'+totals()+'<button type="button" class="btn" data-a="toCheckout">'+t('checkout')+'</button></div>';
 }
 function totals(){
   return '<div class="sum meta"><span>'+t('sub')+'</span><span>'+money(subtotal())+'</span></div>'+
-    (S.promoOk?'<div class="sum meta"><span>'+t('disc')+'</span><span>−'+money(discount())+'</span></div>':'')+
+    (promoActive()?'<div class="sum meta"><span>'+t('disc')+'</span><span>−'+money(discount())+'</span></div>':'')+
     '<div class="sum meta"><span>'+t('ship')+'</span><span>'+(shipping()?money(shipping()):t('free'))+'</span></div>'+
     '<div class="sum total"><span>'+t('total')+'</span><span>'+money(total())+'</span></div>';
 }
@@ -462,7 +467,7 @@ function api(path,opt){
   opt=opt||{};var h={'Content-Type':'application/json'};var w=window.Telegram&&Telegram.WebApp;
   if(w&&w.initData)h['X-Init-Data']=w.initData;
   return fetch(path,{method:opt.method||'GET',headers:h,body:opt.body?JSON.stringify(opt.body):undefined}).then(function(r){
-    return r.json().catch(function(){return {}}).then(function(j){if(!r.ok){var e=new Error(j.detail||('HTTP '+r.status));e.code=j.detail;throw e}return j})});
+    return r.json().catch(function(){return {}}).then(function(j){if(!r.ok){var e=new Error(j.detail||('HTTP '+r.status));e.code=j.detail;e.data=j;throw e}return j})});
 }
 function toast(m){var oldT=document.querySelectorAll('.toast');for(var i=0;i<oldT.length;i++)oldT[i].remove();var d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(function(){d.remove()},3500)}
 function errMsg(e){var c=e&&e.code;return c==='promo_used'?t('errPromo'):c==='promo_bad'?t('errPromoBad'):(c==='out_of_stock'||c==='product_gone')?t('errStock'):c==='bad_auth'?t('errTg'):t('errGeneric')}
@@ -475,6 +480,7 @@ function viewPay(){
 }
 function promoMsg(){
   if(S.promoErr==='wait')return '<div class="meta">'+t('promoWait')+'</div>';
+  if(S.promoOk&&!promoActive())return '<div class="err">'+t('promoMin').replace('{s}',money(S.promoMin)).replace('{r}',money(S.promoMin-subtotal()))+'</div>';
   if(S.promoOk)return '<div class="ok">'+t('promoOk').replace('{p}',S.promoPct)+'</div>';
   if(S.promoErr==='promo_used')return '<div class="err">'+t('errPromo')+'</div>';
   if(S.promoErr==='promo_bad')return '<div class="err">'+t('promoBad')+'</div>';
@@ -564,8 +570,8 @@ document.addEventListener('click',function(ev){
       var code=($('#promo').value||'').trim().toUpperCase();S.promoCode=code;S.promoInput=code;S.promoOk=false;S.promoErr='';
       if(!code){renderSheet();break}
       S.promoErr='wait';$('#promoMsg').innerHTML=promoMsg();el.disabled=true;
-      api('/api/promo/check',{method:'POST',body:{code:code}}).then(function(r){S.promoOk=true;S.promoPct=r.percent;S.promoErr=''})
-        .catch(function(e){S.promoErr=e.code||'err'}).then(function(){renderSheet();renderBars()});
+      api('/api/promo/check',{method:'POST',body:{code:code,subtotal:subtotal()}}).then(function(r){S.promoOk=true;S.promoPct=r.percent;S.promoMin=r.min_sum||0;S.promoErr=''})
+        .catch(function(e){if(e.code==='promo_min'){S.promoOk=true;S.promoPct=e.data.percent;S.promoMin=e.data.min_sum;S.promoErr=''}else S.promoErr=e.code||'err'}).then(function(){renderSheet();renderBars()});
       break;
     case 'deliv':S.delivery=v;renderSheet();break;
     case 'toCheckout':S.errs={};S.sheet={view:'checkout'};renderSheet();break;
@@ -573,11 +579,11 @@ document.addEventListener('click',function(ev){
     case 'submit':
       if(!validate()){renderSheet();break}
       el.disabled=true;
-      api('/api/orders',{method:'POST',body:{items:S.cart.map(function(l){return{id:l.id,color:l.color,size:l.size,qty:l.qty}}),name:S.form.name.trim(),phone:S.form.phone,addr:S.delivery==='courier'?S.form.addr.trim():'',note:S.form.note.trim(),delivery:S.delivery,pay:S.payM,promo:S.promoOk?S.promoCode:'',lang:S.lang}}).then(function(o){
+      api('/api/orders',{method:'POST',body:{items:S.cart.map(function(l){return{id:l.id,color:l.color,size:l.size,qty:l.qty}}),name:S.form.name.trim(),phone:S.form.phone,addr:S.delivery==='courier'?S.form.addr.trim():'',note:S.form.note.trim(),delivery:S.delivery,pay:S.payM,promo:promoActive()?S.promoCode:'',lang:S.lang}}).then(function(o){
         S.order=o;S.cart=[];S.promoOk=false;S.promoCode='';S.promoInput='';S.promoErr='';save();loadOrders();
         if(o.pay==='click'&&o.pay_url){S.sheet={view:'pay'};renderSheet();openLink(o.pay_url)}else{S.sheet={view:'done'};renderSheet()}
         renderBars();
-      }).catch(function(e){el.disabled=false;if(e.code==='promo_used'||e.code==='promo_bad'){S.promoOk=false;S.promoErr=e.code;renderSheet();renderBars()}toast(errMsg(e))});
+      }).catch(function(e){el.disabled=false;if(e.code==='promo_used'||e.code==='promo_bad'||e.code==='promo_min'){S.promoOk=false;S.promoErr=e.code==='promo_min'?'':e.code;renderSheet();renderBars()}toast(errMsg(e))});
       break;
     case 'payOrder':
       var po=(S.order&&S.order.no===no?S.order:null)||S.orders.filter(function(x){return x.no===no})[0];
@@ -627,7 +633,7 @@ function boot(){
   Promise.all([api('/api/config'),api('/api/products')]).then(function(r){
     CFG=r[0];P=r[1];$('#shopname').textContent=CFG.shop_name;renderPromoBanner();document.title=CFG.shop_name;
     S.cart=S.cart.filter(function(l){var p=prod(l.id);return p&&p.colors.indexOf(l.color)>=0&&p.sizes.indexOf(l.size)>=0});
-    if(!CFG.click_enabled)S.payM='cash';
+    if(!CFG.click_enabled)S.payM='cash';fixDelivery();
     save();applyLang();
     if(inTg)loadOrders();else toast(t('errTg'));
   }).catch(function(){$('#grid').innerHTML='<div class="empty">'+t('errGeneric')+'</div>'});

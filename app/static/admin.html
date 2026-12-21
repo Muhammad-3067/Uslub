@@ -12,8 +12,8 @@ body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-seri
 button,input,select,textarea{font:inherit;color:inherit}
 header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:10px 12px}
 .brand{font-weight:800;font-size:16px;margin-bottom:8px}
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.tab{background:transparent;border:1px solid #6b5a4c;color:#fff;border-radius:10px;padding:8px 4px;font-weight:700;font-size:14px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.tab{background:transparent;border:1px solid #6b5a4c;color:#fff;border-radius:10px;padding:8px 2px;font-weight:700;font-size:13px;white-space:nowrap}
 .tab.on{background:#fff;color:var(--ink);border-color:#fff}
 main{padding:12px;max-width:720px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
@@ -71,7 +71,7 @@ a{color:var(--accent);font-weight:700}
 <body>
 <header>
   <div class="brand" id="brand">Админка</div>
-  <div class="tabs"><button class="tab on" data-tab="orders">Заказы</button><button class="tab" data-tab="prod">Товары</button><button class="tab" data-tab="set">Настройки</button></div>
+  <div class="tabs"><button class="tab on" data-tab="orders">Заказы</button><button class="tab" data-tab="prod">Товары</button><button class="tab" data-tab="dv">Доставка</button><button class="tab" data-tab="set">Настройки</button></div>
 </header>
 <main id="app"><div class="msg muted">Загрузка…</div></main>
 <script>
@@ -84,7 +84,7 @@ var ST={new:'Новый',accepted:'Готовится',shipping:'В пути',do
 var ERR={name_required:'Введите название хотя бы на одном языке',bad_product:'Выберите категорию и иллюстрацию',need_size:'Выберите хотя бы один объём',
   bad_image:'Нужен файл jpg, png или webp',image_too_big:'Фото больше 5 МБ',cat_in_use:'В этой категории есть товары. Сначала перенесите их в другую категорию.',
   kind_in_use:'Эту иллюстрацию используют товары. Сначала выберите им другую.',builtin_kind:'Встроенную иллюстрацию удалить нельзя',bad_size:'Объём: от 1 до 12 символов',
-  too_many_items:'Слишком много пунктов',bad_promo:'Промокод: от 3 до 20 латинских букв и цифр, без пробелов',order_active:'Удалить можно только выполненный или отменённый заказ',network:'Нет связи с сервером',duplicate:'Повтор в списке',need_one:'Нужна хотя бы одна категория',forbidden:'Нет прав администратора',bad_auth:'Откройте админку из Telegram'};
+  too_many_items:'Слишком много пунктов',bad_promo:'Промокод: от 3 до 20 латинских букв и цифр, без пробелов',order_active:'Удалить можно только выполненный или отменённый заказ',network:'Нет связи с сервером',duplicate:'Повтор в списке',need_one:'Нужна хотя бы одна категория',need_delivery:'Включите хотя бы один способ: курьер или самовывоз',forbidden:'Нет прав администратора',bad_auth:'Откройте админку из Telegram'};
 function $(s){return document.querySelector(s)}
 function $$(s){return Array.prototype.slice.call(document.querySelectorAll(s))}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -110,6 +110,7 @@ function render(){
   $$('.tab').forEach(function(b){b.className='tab'+(b.dataset.tab===tab?' on':'')});
   if(tab==='orders')return renderOrders();
   if(tab==='set')return renderSettings();
+  if(tab==='dv')return renderDelivery();
   if(edit)return renderForm();
   renderProds();
 }
@@ -216,11 +217,12 @@ function renderSettings(){
     '<input data-l="'+list+'" data-i="'+i+'" data-f="uz" value="'+esc(x.uz)+'" placeholder="Oʻzbekcha" maxlength="40"></div>'+
     '<button class="x" data-del="'+list+'" data-i="'+i+'"'+(canDel?'':' disabled')+' aria-label="Удалить">×</button>'+(extra||'')+'</div>'};
   $('#app').innerHTML=
-  '<div class="card"><h2>Промокоды</h2><div class="muted" style="margin-bottom:10px">Первый активный промокод показывается на баннере в магазине. Латинские буквы и цифры, например KOFE15.</div>'+
+  '<div class="card"><h2>Промокоды</h2><div class="muted" style="margin-bottom:10px">Первый действующий промокод показывается на баннере в магазине. Можно задать минимальную сумму заказа и сделать код только для новых клиентов. Латинские буквы и цифры, например KOFE15.</div>'+
     (D.promos.length?D.promos.map(function(x,i){return '<div class="pr"><input data-pc="'+i+'" value="'+esc(x.code)+'" placeholder="KOFE15" maxlength="20" autocapitalize="characters">'+
       '<input data-pp="'+i+'" type="number" inputmode="numeric" min="1" max="90" value="'+(x.percent||'')+'" placeholder="%">'+
       '<button class="x" data-del="promos" data-i="'+i+'" aria-label="Удалить">×</button>'+
-      '<label class="chk"><input type="checkbox" data-pf="'+i+'"'+(x.first_only?' checked':'')+'> Только на первый заказ</label>'+
+      '<label style="grid-column:1/-1;margin:4px 0 0">Действует от суммы заказа, сум (0 — без условия)</label><input data-pm="'+i+'" type="number" inputmode="numeric" min="0" value="'+(x.min_sum||0)+'" style="grid-column:1/-1">'+
+      '<label class="chk"><input type="checkbox" data-pf="'+i+'"'+(x.first_only?' checked':'')+'> Только для новых клиентов (первый заказ)</label>'+
       '<label class="chk"><input type="checkbox" data-pa="'+i+'"'+(x.active?' checked':'')+'> Действует</label></div>'}).join(''):'<div class="muted">Промокодов нет, баннер скрыт.</div>')+
     '<div class="row" style="margin-top:12px"><button class="b g sm" data-add="promos">+ Промокод</button><button class="b sm" data-save="promos">Сохранить</button></div></div>'+
   '<div class="card"><h2>Категории меню</h2><div class="muted" style="margin-bottom:10px">Кнопки над меню. Категорию с товарами удалить нельзя.</div>'+
@@ -238,10 +240,11 @@ function renderSettings(){
   $$('[data-sz]').forEach(function(inp){inp.oninput=function(){D.sizes[+inp.dataset.sz]=inp.value}});
   $$('[data-pc]').forEach(function(inp){inp.oninput=function(){var v=inp.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(v!==inp.value)inp.value=v;D.promos[+inp.dataset.pc].code=v}});
   $$('[data-pp]').forEach(function(inp){inp.oninput=function(){D.promos[+inp.dataset.pp].percent=+inp.value||0}});
+  $$('[data-pm]').forEach(function(inp){inp.oninput=function(){D.promos[+inp.dataset.pm].min_sum=+inp.value||0}});
   $$('[data-pf]').forEach(function(inp){inp.onchange=function(){D.promos[+inp.dataset.pf].first_only=inp.checked}});
   $$('[data-pa]').forEach(function(inp){inp.onchange=function(){D.promos[+inp.dataset.pa].active=inp.checked}});
   $$('[data-del]').forEach(function(b){b.onclick=function(){D[b.dataset.del].splice(+b.dataset.i,1);renderSettings()}});
-  $$('[data-add]').forEach(function(b){b.onclick=function(){var l=b.dataset.add;D[l].push(l==='sizes'?'':l==='promos'?{code:'',percent:10,first_only:false,active:true}:{key:'',uz:'',ru:''});renderSettings();
+  $$('[data-add]').forEach(function(b){b.onclick=function(){var l=b.dataset.add;D[l].push(l==='sizes'?'':l==='promos'?{code:'',percent:10,min_sum:0,first_only:false,active:true}:{key:'',uz:'',ru:''});renderSettings();
     var ins=$$(l==='sizes'?'[data-sz]':l==='promos'?'[data-pc]':'[data-l="'+l+'"][data-f="ru"]');if(ins.length)ins[ins.length-1].focus()}});
   $$('[data-save]').forEach(function(b){b.onclick=function(){
     var l=b.dataset.save,url='/api/admin/settings/'+l,body;
@@ -252,6 +255,22 @@ function renderSettings(){
     withBusy('Сохранение…',api(url,{method:'PUT',body:body}).then(function(){return loadAll()})).then(function(){draft=null;renderSettings();toast('Сохранено')}).catch(function(e){b.disabled=false;fail(e)})}});
   $$('[data-icon]').forEach(function(inp){inp.onchange=function(){var f=inp.files[0];if(!f)return;
     upload('/api/admin/kinds/'+encodeURIComponent(inp.dataset.icon)+'/icon',f).then(function(){return loadAll()}).then(function(){draft=null;renderSettings();toast('Значок загружен')}).catch(fail)}});
+}
+function renderDelivery(){
+  var d=META.delivery;
+  $('#app').innerHTML='<div class="card"><h2>Курьер</h2>'+
+    '<div class="chk"><input type="checkbox" id="dvc"'+(d.courier_on?' checked':'')+'><label for="dvc" style="margin:0">Доставка курьером включена</label></div>'+
+    '<div class="grid2"><div><label>Цена доставки, сум</label><input id="dvf" type="number" inputmode="numeric" min="0" value="'+d.courier_fee+'"></div>'+
+    '<div><label>Бесплатно от, сум</label><input id="dvfree" type="number" inputmode="numeric" min="0" value="'+d.free_from+'"></div></div>'+
+    '<div class="muted" style="margin-top:6px">0 в поле «Бесплатно от» — доставка всегда платная. 0 в стоимости — доставка всегда бесплатная.</div>'+
+    '<label>Срок доставки по-русски</label><input id="dvtr" value="'+esc(d.time_ru)+'" maxlength="40" placeholder="За 30–60 минут">'+
+    '<label>Yetkazish vaqti oʻzbekcha</label><input id="dvtu" value="'+esc(d.time_uz)+'" maxlength="40" placeholder="30–60 daqiqada"></div>'+
+    '<div class="card"><h2>Самовывоз</h2><div class="chk"><input type="checkbox" id="dvp"'+(d.pickup_on?' checked':'')+'><label for="dvp" style="margin:0">Самовывоз из кофейни включён</label></div></div>'+
+    '<button class="b full" id="dvsave">Сохранить</button>';
+  $('#dvsave').onclick=function(){
+    var body={courier_on:$('#dvc').checked,pickup_on:$('#dvp').checked,courier_fee:+$('#dvf').value||0,free_from:+$('#dvfree').value||0,time_ru:$('#dvtr').value.trim(),time_uz:$('#dvtu').value.trim()};
+    $('#dvsave').disabled=true;
+    withBusy('Сохранение…',api('/api/admin/settings/delivery',{method:'PUT',body:body}).then(function(){return loadAll()})).then(function(){renderDelivery();toast('Сохранено')}).catch(function(e){$('#dvsave').disabled=false;fail(e)})};
 }
 $$('.tab').forEach(function(b){b.onclick=function(){tab=b.dataset.tab;edit=null;draft=null;render();scrollTo(0,0)}});
 if(!INIT){$('#app').innerHTML='<div class="msg">Откройте админку из Telegram: отправьте боту команду /admin.</div>'}
