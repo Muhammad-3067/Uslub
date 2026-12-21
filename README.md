@@ -1,4 +1,4 @@
-# USLUB: магазин мужской одежды в Telegram (Mini App)
+# GoldStar: кофейня в Telegram (Mini App)
 
 Один сервис: Mini App (`/`), админка (`/admin`), API, вебхук бота и приём платежей Click.
 

@@ -1,4 +1,4 @@
-"""USLUB shop API: Mini App backend, Telegram bot webhook, Click payments, admin."""
+"""Coffee shop API: Mini App backend, Telegram bot webhook, Click payments, admin."""
 import asyncio
 import hashlib
 import hmac
@@ -27,7 +27,7 @@ async def lifespan(app):
     if core.BOT_TOKEN and core.BASE_URL and not core.TG_DISABLED:
         await core.tg("setWebhook", url=f"{core.BASE_URL}/api/tg/webhook/{core.WEBHOOK_SECRET}",
                       secret_token=core.WEBHOOK_SECRET, allowed_updates=["message"])
-        await core.tg("setChatMenuButton", menu_button={"type": "web_app", "text": "USLUB", "web_app": {"url": core.BASE_URL}})
+        await core.tg("setChatMenuButton", menu_button={"type": "web_app", "text": core.SHOP_NAME[:16], "web_app": {"url": core.BASE_URL}})
         await core.tg("setMyCommands", commands=[{"command": "start", "description": "Открыть магазин / Doʻkonni ochish"},
                                                   {"command": "id", "description": "Мой Telegram ID"}])
     yield
@@ -79,7 +79,7 @@ async def health():
 # ---------- public API ----------
 @app.get("/api/config")
 async def config():
-    return {"promo_code": core.PROMO_CODE, "promo_percent": core.PROMO_PERCENT, "courier_fee": core.COURIER_FEE,
+    return {"shop_name": core.SHOP_NAME, "promo_code": core.PROMO_CODE, "promo_percent": core.PROMO_PERCENT, "courier_fee": core.COURIER_FEE,
             "free_from": core.FREE_SHIPPING_FROM, "click_enabled": core.CLICK_ENABLED}
 
 
@@ -211,7 +211,7 @@ async def click_complete(request: Request):
 # ---------- admin API ----------
 @app.get("/api/admin/meta")
 async def admin_meta(_=Depends(admin)):
-    return {"colors": core.COLORS, "cats": core.CATS, "kinds": core.KINDS, "size_sets": core.SIZE_SETS, "statuses": core.STATUSES}
+    return {"colors": core.COLORS, "cats": core.CATS, "kinds": core.KINDS, "size_sets": core.SIZE_SETS, "shop_name": core.SHOP_NAME, "statuses": core.STATUSES}
 
 
 @app.get("/api/admin/orders")
@@ -251,6 +251,7 @@ class ProductIn(BaseModel):
     colors: list[str]
     sizes: list[str]
     out: list[str] = []
+    extra: dict[str, int] = {}
     hot: int = 0
     active: bool = True
 
@@ -269,7 +270,8 @@ def check_product(p: ProductIn):
     return {"cat": p.cat, "kind": p.kind, "n": {k: str(p.n.get(k, ""))[:100] for k in ("uz", "ru")},
             "d": {k: str(p.d.get(k, ""))[:400] for k in ("uz", "ru")}, "m": {k: str(p.m.get(k, ""))[:150] for k in ("uz", "ru")},
             "price": p.price, "old": p.old, "colors": p.colors, "sizes": [s[:10] for s in p.sizes][:12],
-            "out": [s for s in p.out if s in p.sizes], "hot": p.hot, "active": p.active}
+            "out": [s for s in p.out if s in p.sizes],
+            "extra": {k: max(0, min(int(v), 10_000_000)) for k, v in p.extra.items() if k in p.sizes}, "hot": p.hot, "active": p.active}
 
 
 @app.get("/api/admin/products")
@@ -329,8 +331,8 @@ async def admin_image_remove(pid: int, _=Depends(admin)):
 
 # ---------- Telegram bot webhook ----------
 WELCOME = {
-    "uz": ("USLUB, erkaklar kiyimi doʻkoni. Katalogni ochish uchun tugmani bosing.", "Doʻkonni ochish"),
-    "ru": ("USLUB, магазин мужской одежды. Нажмите кнопку, чтобы открыть каталог.", "Открыть магазин"),
+    "uz": ("{n}. Menyuni ochib, ichimlik va shirinliklarga buyurtma bering.", "Menyuni ochish"),
+    "ru": ("{n}. Откройте меню и закажите напитки и десерты.", "Открыть меню"),
 }
 
 
@@ -345,10 +347,11 @@ async def handle_update(u):
     if text.startswith("/id"):
         await core.tg("sendMessage", chat_id=chat, text=f"Telegram ID: {frm.get('id')}")
     elif text.startswith("/admin") and frm.get("id") in core.ADMIN_IDS:
-        await core.tg("sendMessage", chat_id=chat, text="Админ-панель USLUB",
+        await core.tg("sendMessage", chat_id=chat, text="Админ-панель " + core.SHOP_NAME,
                       reply_markup={"inline_keyboard": [[{"text": "Открыть админку", "web_app": {"url": core.BASE_URL + "/admin"}}]]})
     else:
         msg, btn = WELCOME[lang]
+        msg = msg.format(n=core.SHOP_NAME)
         await core.tg("sendMessage", chat_id=chat, text=msg,
                       reply_markup={"inline_keyboard": [[{"text": btn, "web_app": {"url": core.BASE_URL}}]]})
 

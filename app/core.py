@@ -1,4 +1,4 @@
-"""USLUB shop: settings, database, Telegram helpers and pricing."""
+"""Coffee shop: settings, database, Telegram helpers and pricing."""
 import hashlib
 import hmac
 import json
@@ -23,10 +23,11 @@ TG_DISABLED = os.getenv("TG_DISABLED", "") == "1"
 WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "").strip() or hashlib.sha256(("wh" + BOT_TOKEN).encode()).hexdigest()[:32]
 ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_IDS", "").replace(" ", "").split(",") if x.strip().lstrip("-").isdigit()}
 
-PROMO_CODE = os.getenv("PROMO_CODE", "USLUB10").strip().upper()
+SHOP_NAME = os.getenv("SHOP_NAME", "GoldStar").strip() or "GoldStar"
+PROMO_CODE = os.getenv("PROMO_CODE", "FIRST10").strip().upper()
 PROMO_PERCENT = int(os.getenv("PROMO_PERCENT", "10"))
-COURIER_FEE = int(os.getenv("COURIER_FEE", "25000"))
-FREE_SHIPPING_FROM = int(os.getenv("FREE_SHIPPING_FROM", "500000"))
+COURIER_FEE = int(os.getenv("COURIER_FEE", "10000"))
+FREE_SHIPPING_FROM = int(os.getenv("FREE_SHIPPING_FROM", "100000"))
 
 CLICK_SERVICE_ID = os.getenv("CLICK_SERVICE_ID", "").strip()
 CLICK_MERCHANT_ID = os.getenv("CLICK_MERCHANT_ID", "").strip()
@@ -35,23 +36,12 @@ CLICK_ENABLED = bool(CLICK_SERVICE_ID and CLICK_MERCHANT_ID and CLICK_SECRET_KEY
 
 STATUSES = ["new", "accepted", "shipping", "done", "cancelled"]
 
-COLORS = {
-    "black": {"h": "#1d2023", "uz": "Qora", "ru": "Чёрный"},
-    "white": {"h": "#eeece5", "uz": "Oq", "ru": "Белый"},
-    "sage": {"h": "#8ea58e", "uz": "Och yashil", "ru": "Шалфей"},
-    "navy": {"h": "#26354f", "uz": "Toʻq koʻk", "ru": "Тёмно-синий"},
-    "sand": {"h": "#cdb99b", "uz": "Qum rang", "ru": "Песочный"},
-    "grey": {"h": "#8c9298", "uz": "Kulrang", "ru": "Серый"},
-    "denim": {"h": "#41618b", "uz": "Moviy jinsi", "ru": "Деним"},
-    "olive": {"h": "#5f6340", "uz": "Zaytun", "ru": "Оливковый"},
-    "brown": {"h": "#6b4a35", "uz": "Jigarrang", "ru": "Коричневый"},
-}
-CATS = {"tee": "Футболки", "shirt": "Рубашки", "pants": "Брюки и джинсы", "hoodie": "Худи, свитшоты", "jacket": "Куртки", "shoes": "Обувь"}
-KINDS = ["tee", "polo", "shirt", "hoodie", "jacket", "pants", "shoes"]
+COLORS = {"std": {"h": "#6b4a35", "uz": "Standart", "ru": "Стандарт"}}
+CATS = {"coffee": "Кофе", "cold": "Холодные напитки", "tea": "Чай", "dessert": "Десерты", "food": "Сэндвичи"}
+KINDS = ["espresso", "latte", "iced", "tea", "croissant", "cake", "cookie", "sandwich"]
 SIZE_SETS = {
-    "clothes": ["S", "M", "L", "XL", "XXL"],
-    "pants": ["30", "32", "34", "36", "38"],
-    "shoes": ["40", "41", "42", "43", "44", "45"],
+    "coffee": ["250 ml", "350 ml", "450 ml"],
+    "single": ["std"],
 }
 
 
@@ -85,7 +75,7 @@ def init_db():
               id INTEGER PRIMARY KEY AUTOINCREMENT, cat TEXT, kind TEXT,
               name TEXT, descr TEXT, mat TEXT, price INTEGER, old INTEGER DEFAULT 0,
               colors TEXT, sizes TEXT, out TEXT DEFAULT '[]', hot INTEGER DEFAULT 0,
-              active INTEGER DEFAULT 1, image TEXT DEFAULT '');
+              active INTEGER DEFAULT 1, image TEXT DEFAULT '', extra TEXT DEFAULT '{}');
             CREATE TABLE IF NOT EXISTS orders(
               id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER, name TEXT, phone TEXT,
               addr TEXT, note TEXT, delivery TEXT, pay TEXT, lang TEXT DEFAULT 'uz',
@@ -106,14 +96,14 @@ def put_product(c, pid, p):
         p["cat"], p["kind"], json.dumps(p["n"], ensure_ascii=False), json.dumps(p["d"], ensure_ascii=False),
         json.dumps(p["m"], ensure_ascii=False), int(p["price"]), int(p.get("old", 0)),
         json.dumps(p["colors"]), json.dumps(p["sizes"]), json.dumps(p.get("out", [])),
-        int(p.get("hot", 0)), 1 if p.get("active", True) else 0,
+        int(p.get("hot", 0)), 1 if p.get("active", True) else 0, json.dumps(p.get("extra", {})),
     )
     if pid is None:
         cur = c.execute(
-            "INSERT INTO products(cat,kind,name,descr,mat,price,old,colors,sizes,out,hot,active) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", vals)
+            "INSERT INTO products(cat,kind,name,descr,mat,price,old,colors,sizes,out,hot,active,extra) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", vals)
         return cur.lastrowid
     c.execute(
-        "UPDATE products SET cat=?,kind=?,name=?,descr=?,mat=?,price=?,old=?,colors=?,sizes=?,out=?,hot=?,active=? WHERE id=?",
+        "UPDATE products SET cat=?,kind=?,name=?,descr=?,mat=?,price=?,old=?,colors=?,sizes=?,out=?,hot=?,active=?,extra=? WHERE id=?",
         vals + (pid,))
     return pid
 
@@ -123,7 +113,7 @@ def product_dict(r):
         "id": r["id"], "cat": r["cat"], "kind": r["kind"], "n": json.loads(r["name"]), "d": json.loads(r["descr"]),
         "m": json.loads(r["mat"]), "price": r["price"], "old": r["old"], "colors": json.loads(r["colors"]),
         "sizes": json.loads(r["sizes"]), "out": json.loads(r["out"]), "hot": r["hot"], "active": r["active"],
-        "image": r["image"] or "",
+        "image": r["image"] or "", "extra": json.loads(r["extra"] or "{}"),
     }
 
 
@@ -207,10 +197,10 @@ def admin_order_text(o):
 
 
 STATUS_TEXT = {
-    "uz": {"accepted": "Buyurtma #{no} tayyorlanmoqda.", "shipping": "Buyurtma #{no} yoʻlda.",
+    "uz": {"accepted": "Buyurtma #{no} tayyorlanmoqda.", "shipping": "Buyurtma #{no} yoʻlda (kuryer).",
            "shipping_pickup": "Buyurtma #{no} olib ketishga tayyor.", "done": "Buyurtma #{no} yakunlandi. Rahmat!",
            "cancelled": "Buyurtma #{no} bekor qilindi.", "paid": "Buyurtma #{no} uchun toʻlov qabul qilindi. Rahmat!"},
-    "ru": {"accepted": "Заказ #{no} собирается.", "shipping": "Заказ #{no} в пути.",
+    "ru": {"accepted": "Заказ #{no} готовится.", "shipping": "Заказ #{no} в пути.",
            "shipping_pickup": "Заказ #{no} готов к выдаче.", "done": "Заказ #{no} завершён. Спасибо!",
            "cancelled": "Заказ #{no} отменён.", "paid": "Оплата заказа #{no} получена. Спасибо!"},
 }
@@ -238,7 +228,7 @@ def price_cart(c, items, delivery, promo, tg_id):
             raise ApiError("bad_items")
         if it.size in p["out"]:
             raise ApiError("out_of_stock")
-        s = p["price"] * it.qty
+        s = (p["price"] + int(p["extra"].get(it.size, 0))) * it.qty
         subtotal += s
         out.append({"id": p["id"], "color": it.color, "size": it.size, "qty": it.qty, "sum": s, "n": p["n"]})
     discount = 0
@@ -260,30 +250,29 @@ def _p(cat, kind, uz, ru, price, old, colors, sizes, out, hot, duz, dru, muz, mr
             "out": out, "hot": hot, "d": {"uz": duz, "ru": dru}, "m": {"uz": muz, "ru": mru}}
 
 
-_SZ, _PZ, _HZ = SIZE_SETS["clothes"], SIZE_SETS["pants"], SIZE_SETS["shoes"]
+def _c(cat, kind, uz, ru, price, sizes, extra, hot, duz, dru, old=0):
+    return {"cat": cat, "kind": kind, "n": {"uz": uz, "ru": ru}, "price": price, "old": old, "colors": ["std"], "sizes": sizes,
+            "extra": extra, "out": [], "hot": hot, "d": {"uz": duz, "ru": dru}, "m": {"uz": "", "ru": ""}}
+
+
+_V = SIZE_SETS["coffee"]
+_ONE = SIZE_SETS["single"]
 SEED = [
-    _p("tee", "tee", "Oversayz futbolka", "Футболка оверсайз", 129000, 0, ["black", "white", "sage"], _SZ, ["S"], 9,
-       "Zich paxta, erkin kesim. Kundalik kiyish uchun.", "Плотный хлопок, свободный крой. Для повседневной носки.", "100% paxta, 220 g/m²", "100% хлопок, 220 г/м²"),
-    _p("tee", "polo", "Polo futbolka", "Поло классическое", 189000, 0, ["navy", "white", "olive"], _SZ, [], 6,
-       "Pike toʻqimasi, yoqali. Ofis va dam olish uchun.", "Ткань пике, воротник-поло. И в офис, и на выходные.", "95% paxta, 5% elastan", "95% хлопок, 5% эластан"),
-    _p("shirt", "shirt", "Oksford koʻylak", "Рубашка Оксфорд", 259000, 319000, ["white", "denim"], _SZ, ["XXL"], 8,
-       "Klassik kesim, tugmali yoqa. Dazmollash oson.", "Классический крой, воротник на пуговицах. Легко гладится.", "100% paxta oksford", "100% хлопок оксфорд"),
-    _p("shirt", "shirt", "Zigʻir koʻylak", "Льняная рубашка", 289000, 0, ["sand", "sage", "white"], _SZ, ["S", "M"], 4,
-       "Yozgi yengil mato, nafas oladi.", "Лёгкая летняя ткань, хорошо дышит.", "70% zigʻir, 30% paxta", "70% лён, 30% хлопок"),
-    _p("pants", "pants", "Toʻgʻri jinsi", "Джинсы прямые", 349000, 0, ["denim", "black"], _PZ, ["38"], 10,
-       "Toʻgʻri kesim, oʻrta bel. Zich denim.", "Прямой крой, средняя посадка. Плотный деним.", "98% paxta, 2% elastan", "98% хлопок, 2% эластан"),
-    _p("pants", "pants", "Chinos shim", "Брюки чинос", 299000, 0, ["sand", "navy", "olive"], _PZ, [], 5,
-       "Torroq oyoq, yumshoq mato.", "Зауженная штанина, мягкая ткань.", "97% paxta, 3% elastan", "97% хлопок, 3% эластан"),
-    _p("pants", "pants", "Klassik shim", "Классические брюки", 329000, 389000, ["black", "grey", "navy"], _PZ, ["30"], 3,
-       "Kostyum uslubidagi shim, oʻqli bichim.", "Брюки костюмного кроя со стрелками.", "65% poliester, 35% viskoza", "65% полиэстер, 35% вискоза"),
-    _p("hoodie", "hoodie", "Kapyushonli xudi", "Худи с капюшоном", 279000, 0, ["grey", "black", "sage"], _SZ, [], 9,
-       "Ichi momiq, old choʻntakli.", "Мягкий начёс внутри, карман-кенгуру.", "80% paxta, 20% poliester", "80% хлопок, 20% полиэстер"),
-    _p("hoodie", "tee", "Svitshot", "Свитшот", 239000, 0, ["navy", "grey", "sand"], _SZ, ["XL"], 4,
-       "Kapyushonsiz, yumaloq yoqali.", "Без капюшона, круглый ворот.", "85% paxta, 15% poliester", "85% хлопок, 15% полиэстер"),
-    _p("jacket", "jacket", "Bomber kurtka", "Куртка-бомбер", 499000, 599000, ["olive", "black"], _SZ, ["S"], 7,
-       "Bahor va kuz uchun, zamok va rezinali manjet.", "Для весны и осени, молния и манжеты на резинке.", "Tashqi: poliester, ichki: astar", "Верх: полиэстер, подкладка"),
-    _p("jacket", "jacket", "Qishki pux kurtka", "Зимний пуховик", 799000, 0, ["black", "navy"], _SZ, [], 6,
-       "Sovuq kunlar uchun, suv oʻtkazmaydigan mato.", "Для холодных дней, ткань с водоотталкивающей пропиткой.", "Pux/par 80/20", "Пух/перо 80/20"),
-    _p("shoes", "shoes", "Charm krossovka", "Кожаные кроссовки", 459000, 0, ["white", "black", "brown"], _HZ, ["40", "45"], 8,
-       "Yumshoq tag, kundalik yurish uchun.", "Мягкая подошва, для ежедневной носки.", "Tabiiy charm, rezina tagi", "Натуральная кожа, резиновая подошва"),
+    _c("coffee", "espresso", "Espresso", "Эспрессо", 12000, _ONE, {}, 5, "Quyuq va boy ta'm, 30 ml.", "Насыщенный вкус, 30 мл."),
+    _c("coffee", "latte", "Americano", "Американо", 15000, _V[:2], {"350 ml": 4000}, 6, "Espresso va issiq suv.", "Эспрессо с горячей водой."),
+    _c("coffee", "latte", "Kapuchino", "Капучино", 20000, _V, {"350 ml": 4000, "450 ml": 8000}, 10, "Espresso, sut va yumshoq koʻpik.", "Эспрессо, молоко и нежная пенка."),
+    _c("coffee", "latte", "Latte", "Латте", 22000, _V, {"350 ml": 4000, "450 ml": 8000}, 9, "Koʻp sutli yumshoq kofe.", "Мягкий кофе с большим количеством молока."),
+    _c("coffee", "latte", "Flat white", "Флэт уайт", 24000, _ONE, {}, 4, "Qoʻsh espresso va shoʻrva sut.", "Двойной эспрессо и бархатное молоко."),
+    _c("coffee", "latte", "Raf kofe", "Раф", 28000, _V[1:], {"450 ml": 5000}, 7, "Qaymoq va vanil bilan.", "Со сливками и ванилью."),
+    _c("cold", "iced", "Aysed latte", "Айс латте", 25000, _V[1:], {"450 ml": 5000}, 6, "Muz, sut va espresso.", "Лёд, молоко и эспрессо."),
+    _c("cold", "iced", "Aysed americano", "Айс американо", 18000, _V[1:], {"450 ml": 4000}, 3, "Muzli yengil kofe.", "Лёгкий кофе со льдом."),
+    _c("cold", "iced", "Limonad", "Лимонад", 20000, _V[1:], {"450 ml": 4000}, 2, "Yangi limon va yalpiz.", "Свежий лимон и мята."),
+    _c("tea", "tea", "Qora choy", "Чёрный чай", 10000, _ONE, {}, 1, "Choynak, 400 ml.", "Чайник, 400 мл."),
+    _c("tea", "tea", "Koʻk choy", "Зелёный чай", 10000, _ONE, {}, 1, "Choynak, 400 ml.", "Чайник, 400 мл."),
+    _c("tea", "tea", "Matcha latte", "Матча латте", 28000, _V[:2], {"350 ml": 4000}, 5, "Yaponcha matcha va sut.", "Японская матча и молоко."),
+    _c("dessert", "croissant", "Kruassan", "Круассан", 15000, _ONE, {}, 6, "Yangi pishirilgan, sariyogʻli.", "Свежая выпечка, сливочный вкус."),
+    _c("dessert", "cake", "Chizkeyk", "Чизкейк", 25000, _ONE, {}, 8, "Nozik qaymoqli tort boʻlagi.", "Кусочек нежного сливочного торта."),
+    _c("dessert", "cake", "Brauni", "Брауни", 18000, _ONE, {}, 4, "Shokoladli, ichi yumshoq.", "Шоколадный, мягкий внутри."),
+    _c("dessert", "cookie", "Shokoladli pechenye", "Шоколадное печенье", 8000, _ONE, {}, 3, "Uy pechenyesi.", "Домашнее печенье."),
+    _c("food", "sandwich", "Tovuqli sendvich", "Сэндвич с курицей", 30000, _ONE, {}, 5, "Tovuq, bargak va sous.", "Курица, зелень и соус."),
 ]
