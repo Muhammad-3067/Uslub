@@ -1,0 +1,362 @@
+"""USLUB shop API: Mini App backend, Telegram bot webhook, Click payments, admin."""
+import asyncio
+import hashlib
+import hmac
+import json
+import os
+import time
+import uuid
+from contextlib import asynccontextmanager
+from typing import Literal
+
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import core
+from .core import ApiError, conn, order_dict, order_no, product_dict
+
+STATIC = os.path.join(os.path.dirname(__file__), "static")
+os.makedirs(core.IMG_DIR, exist_ok=True)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    core.init_db()
+    if core.BOT_TOKEN and core.BASE_URL and not core.TG_DISABLED:
+        await core.tg("setWebhook", url=f"{core.BASE_URL}/api/tg/webhook/{core.WEBHOOK_SECRET}",
+                      secret_token=core.WEBHOOK_SECRET, allowed_updates=["message"])
+        await core.tg("setChatMenuButton", menu_button={"type": "web_app", "text": "USLUB", "web_app": {"url": core.BASE_URL}})
+        await core.tg("setMyCommands", commands=[{"command": "start", "description": "Открыть магазин / Doʻkonni ochish"},
+                                                  {"command": "id", "description": "Мой Telegram ID"}])
+    yield
+
+
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.mount("/img", StaticFiles(directory=core.IMG_DIR), name="img")
+
+
+@app.exception_handler(ApiError)
+async def api_error(_, e: ApiError):
+    return JSONResponse({"detail": e.code}, status_code=e.status)
+
+
+# ---------- auth ----------
+def auth(x_init_data: str = Header(default="")):
+    user = core.check_init_data(x_init_data)
+    if not user:
+        raise HTTPException(401, "bad_auth")
+    return user
+
+
+def admin(user=Depends(auth)):
+    if user["id"] not in core.ADMIN_IDS:
+        raise HTTPException(403, "forbidden")
+    return user
+
+
+# ---------- pages ----------
+def page(name):
+    return FileResponse(os.path.join(STATIC, name), headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/", include_in_schema=False)
+async def index():
+    return page("index.html")
+
+
+@app.get("/admin", include_in_schema=False)
+async def admin_page():
+    return page("admin.html")
+
+
+@app.get("/health", include_in_schema=False)
+async def health():
+    return {"ok": True}
+
+
+# ---------- public API ----------
+@app.get("/api/config")
+async def config():
+    return {"promo_code": core.PROMO_CODE, "promo_percent": core.PROMO_PERCENT, "courier_fee": core.COURIER_FEE,
+            "free_from": core.FREE_SHIPPING_FROM, "click_enabled": core.CLICK_ENABLED}
+
+
+@app.get("/api/products")
+async def products():
+    with conn() as c:
+        rows = c.execute("SELECT * FROM products WHERE active=1 ORDER BY hot DESC, id").fetchall()
+    return [product_dict(r) for r in rows]
+
+
+class Item(BaseModel):
+    id: int
+    color: str = Field(max_length=20)
+    size: str = Field(max_length=10)
+    qty: int = Field(ge=1, le=20)
+
+
+class OrderIn(BaseModel):
+    items: list[Item]
+    name: str = Field(min_length=2, max_length=100)
+    phone: str = Field(min_length=9, max_length=30)
+    addr: str = Field(default="", max_length=300)
+    note: str = Field(default="", max_length=300)
+    delivery: Literal["courier", "pickup"]
+    pay: Literal["click", "cash"]
+    promo: str = Field(default="", max_length=30)
+    lang: Literal["uz", "ru"] = "uz"
+
+
+@app.post("/api/orders")
+async def create_order(body: OrderIn, bg: BackgroundTasks, user=Depends(auth)):
+    if sum(ch.isdigit() for ch in body.phone) < 9:
+        raise ApiError("bad_phone")
+    if body.delivery == "courier" and len(body.addr.strip()) < 4:
+        raise ApiError("addr_required")
+    if body.pay == "click" and not core.CLICK_ENABLED:
+        raise ApiError("click_disabled")
+    with conn() as c:
+        recent = c.execute("SELECT COUNT(*) FROM orders WHERE tg_id=? AND created>?", (user["id"], int(time.time()) - 3600)).fetchone()[0]
+        if recent >= 10:
+            raise ApiError("too_many", 429)
+        items, subtotal, discount, shipping, total = core.price_cart(c, body.items, body.delivery, body.promo, user["id"])
+        cur = c.execute(
+            "INSERT INTO orders(tg_id,name,phone,addr,note,delivery,pay,lang,status,paid,subtotal,discount,shipping,total,created,items)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (user["id"], body.name.strip(), body.phone.strip(), body.addr.strip(), body.note.strip(), body.delivery, body.pay, body.lang,
+             "new", 0, subtotal, discount, shipping, total, int(time.time()), json.dumps(items, ensure_ascii=False)))
+        row = c.execute("SELECT * FROM orders WHERE id=?", (cur.lastrowid,)).fetchone()
+    o = order_dict(row)
+    bg.add_task(core.notify_admins, core.admin_order_text(o))
+    return o
+
+
+@app.get("/api/orders/mine")
+async def my_orders(user=Depends(auth)):
+    with conn() as c:
+        rows = c.execute("SELECT * FROM orders WHERE tg_id=? ORDER BY id DESC LIMIT 30", (user["id"],)).fetchall()
+    return [order_dict(r) for r in rows]
+
+
+# ---------- Click (SHOP-API): prepare and complete ----------
+def _md5(*parts):
+    return hashlib.md5("".join(parts).encode()).hexdigest()
+
+
+async def click_handle(request: Request, kind: str):
+    f = dict(await request.form())
+    g = lambda k: str(f.get(k, ""))
+    reply = {"click_trans_id": g("click_trans_id"), "merchant_trans_id": g("merchant_trans_id"), "error": 0, "error_note": "Success"}
+
+    def fail(code, note):
+        reply["error"], reply["error_note"] = code, note
+        return reply
+
+    if not core.CLICK_ENABLED:
+        return fail(-8, "Click disabled")
+    parts = [g("click_trans_id"), g("service_id"), core.CLICK_SECRET_KEY, g("merchant_trans_id")]
+    if kind == "complete":
+        parts.append(g("merchant_prepare_id"))
+    parts += [g("amount"), g("action"), g("sign_time")]
+    if not hmac.compare_digest(_md5(*parts), g("sign_string")) or g("service_id") != core.CLICK_SERVICE_ID:
+        return fail(-1, "SIGN CHECK FAILED!")
+    if g("action") != ("0" if kind == "prepare" else "1"):
+        return fail(-3, "Action not found")
+    try:
+        oid = int(g("merchant_trans_id")) - 10000
+        amount = float(g("amount"))
+    except ValueError:
+        return fail(-8, "Error in request from click")
+    with conn() as c:
+        r = c.execute("SELECT * FROM orders WHERE id=? AND pay='click'", (oid,)).fetchone()
+        if not r:
+            return fail(-5, "Order does not exist")
+        if abs(amount - r["total"]) > 0.01:
+            return fail(-2, "Incorrect parameter amount")
+        if r["paid"]:
+            return fail(-4, "Already paid")
+        if r["status"] == "cancelled":
+            return fail(-9, "Transaction cancelled")
+        if kind == "prepare":
+            c.execute("UPDATE orders SET click_trans_id=?, click_paydoc_id=?, prepare_id=? WHERE id=?",
+                      (g("click_trans_id"), g("click_paydoc_id"), r["id"], r["id"]))
+            reply["merchant_prepare_id"] = r["id"]
+            return reply
+        if g("merchant_prepare_id") != str(r["prepare_id"]) or r["prepare_id"] != r["id"]:
+            return fail(-6, "Transaction does not exist")
+        if g("error") and int(g("error") or 0) < 0:
+            c.execute("UPDATE orders SET status='cancelled' WHERE id=?", (r["id"],))
+            return fail(-9, "Transaction cancelled")
+        c.execute("UPDATE orders SET paid=1, paid_ts=? WHERE id=?", (int(time.time()), r["id"]))
+        r = c.execute("SELECT * FROM orders WHERE id=?", (r["id"],)).fetchone()
+    reply["merchant_confirm_id"] = r["id"]
+    o = order_dict(r)
+    asyncio.create_task(core.notify_admins(f"Заказ #{o['no']} оплачен через Click: {core.money(o['total'])}"))
+    asyncio.create_task(core.notify_customer(o, r["tg_id"], r["lang"], "paid"))
+    return reply
+
+
+@app.post("/api/click/prepare")
+async def click_prepare(request: Request):
+    return await click_handle(request, "prepare")
+
+
+@app.post("/api/click/complete")
+async def click_complete(request: Request):
+    return await click_handle(request, "complete")
+
+
+# ---------- admin API ----------
+@app.get("/api/admin/meta")
+async def admin_meta(_=Depends(admin)):
+    return {"colors": core.COLORS, "cats": core.CATS, "kinds": core.KINDS, "size_sets": core.SIZE_SETS, "statuses": core.STATUSES}
+
+
+@app.get("/api/admin/orders")
+async def admin_orders(_=Depends(admin)):
+    with conn() as c:
+        rows = c.execute("SELECT * FROM orders ORDER BY id DESC LIMIT 100").fetchall()
+    return [order_dict(r) for r in rows]
+
+
+class StatusIn(BaseModel):
+    status: Literal["new", "accepted", "shipping", "done", "cancelled"]
+
+
+@app.post("/api/admin/orders/{no}/status")
+async def admin_set_status(no: int, body: StatusIn, bg: BackgroundTasks, _=Depends(admin)):
+    with conn() as c:
+        r = c.execute("SELECT * FROM orders WHERE id=?", (no - 10000,)).fetchone()
+        if not r:
+            raise HTTPException(404, "not_found")
+        paid = 1 if (body.status == "done" and r["pay"] == "cash") else r["paid"]
+        c.execute("UPDATE orders SET status=?, paid=? WHERE id=?", (body.status, paid, r["id"]))
+        r2 = c.execute("SELECT * FROM orders WHERE id=?", (r["id"],)).fetchone()
+    o = order_dict(r2)
+    if body.status != r["status"]:
+        bg.add_task(core.notify_customer, o, r["tg_id"], r["lang"], body.status)
+    return o
+
+
+class ProductIn(BaseModel):
+    cat: str
+    kind: str
+    n: dict
+    d: dict
+    m: dict
+    price: int = Field(ge=0, le=100_000_000)
+    old: int = Field(default=0, ge=0, le=100_000_000)
+    colors: list[str]
+    sizes: list[str]
+    out: list[str] = []
+    hot: int = 0
+    active: bool = True
+
+
+def check_product(p: ProductIn):
+    if p.cat not in core.CATS or p.kind not in core.KINDS or not p.colors or not p.sizes:
+        raise ApiError("bad_product")
+    if any(c not in core.COLORS for c in p.colors):
+        raise ApiError("bad_product")
+    for k in ("n", "d", "m"):
+        v = getattr(p, k)
+        if not isinstance(v.get("uz", ""), str) or not isinstance(v.get("ru", ""), str):
+            raise ApiError("bad_product")
+    if not (p.n.get("uz") or "").strip() or not (p.n.get("ru") or "").strip():
+        raise ApiError("name_required")
+    return {"cat": p.cat, "kind": p.kind, "n": {k: str(p.n.get(k, ""))[:100] for k in ("uz", "ru")},
+            "d": {k: str(p.d.get(k, ""))[:400] for k in ("uz", "ru")}, "m": {k: str(p.m.get(k, ""))[:150] for k in ("uz", "ru")},
+            "price": p.price, "old": p.old, "colors": p.colors, "sizes": [s[:10] for s in p.sizes][:12],
+            "out": [s for s in p.out if s in p.sizes], "hot": p.hot, "active": p.active}
+
+
+@app.get("/api/admin/products")
+async def admin_products(_=Depends(admin)):
+    with conn() as c:
+        rows = c.execute("SELECT * FROM products ORDER BY id").fetchall()
+    return [product_dict(r) for r in rows]
+
+
+@app.post("/api/admin/products")
+async def admin_add_product(body: ProductIn, _=Depends(admin)):
+    with conn() as c:
+        pid = core.put_product(c, None, check_product(body))
+        return product_dict(c.execute("SELECT * FROM products WHERE id=?", (pid,)).fetchone())
+
+
+@app.put("/api/admin/products/{pid}")
+async def admin_edit_product(pid: int, body: ProductIn, _=Depends(admin)):
+    with conn() as c:
+        if not c.execute("SELECT 1 FROM products WHERE id=?", (pid,)).fetchone():
+            raise HTTPException(404, "not_found")
+        core.put_product(c, pid, check_product(body))
+        return product_dict(c.execute("SELECT * FROM products WHERE id=?", (pid,)).fetchone())
+
+
+@app.delete("/api/admin/products/{pid}")
+async def admin_hide_product(pid: int, _=Depends(admin)):
+    with conn() as c:
+        c.execute("UPDATE products SET active=0 WHERE id=?", (pid,))
+    return {"ok": True}
+
+
+@app.post("/api/admin/products/{pid}/image")
+async def admin_image(pid: int, file: UploadFile = File(...), _=Depends(admin)):
+    ext = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}.get(file.content_type or "")
+    if not ext:
+        raise ApiError("bad_image")
+    data = await file.read(5 * 1024 * 1024 + 1)
+    if len(data) > 5 * 1024 * 1024:
+        raise ApiError("image_too_big")
+    name = f"{pid}-{uuid.uuid4().hex[:8]}.{ext}"
+    with open(os.path.join(core.IMG_DIR, name), "wb") as fh:
+        fh.write(data)
+    with conn() as c:
+        if not c.execute("SELECT 1 FROM products WHERE id=?", (pid,)).fetchone():
+            raise HTTPException(404, "not_found")
+        c.execute("UPDATE products SET image=? WHERE id=?", (f"/img/{name}", pid))
+    return {"image": f"/img/{name}"}
+
+
+@app.delete("/api/admin/products/{pid}/image")
+async def admin_image_remove(pid: int, _=Depends(admin)):
+    with conn() as c:
+        c.execute("UPDATE products SET image='' WHERE id=?", (pid,))
+    return {"ok": True}
+
+
+# ---------- Telegram bot webhook ----------
+WELCOME = {
+    "uz": ("USLUB, erkaklar kiyimi doʻkoni. Katalogni ochish uchun tugmani bosing.", "Doʻkonni ochish"),
+    "ru": ("USLUB, магазин мужской одежды. Нажмите кнопку, чтобы открыть каталог.", "Открыть магазин"),
+}
+
+
+async def handle_update(u):
+    m = u.get("message") or {}
+    chat = (m.get("chat") or {}).get("id")
+    frm = m.get("from") or {}
+    if not chat or not frm:
+        return
+    text = (m.get("text") or "").strip()
+    lang = "ru" if (frm.get("language_code") or "").startswith("ru") else "uz"
+    if text.startswith("/id"):
+        await core.tg("sendMessage", chat_id=chat, text=f"Telegram ID: {frm.get('id')}")
+    elif text.startswith("/admin") and frm.get("id") in core.ADMIN_IDS:
+        await core.tg("sendMessage", chat_id=chat, text="Админ-панель USLUB",
+                      reply_markup={"inline_keyboard": [[{"text": "Открыть админку", "web_app": {"url": core.BASE_URL + "/admin"}}]]})
+    else:
+        msg, btn = WELCOME[lang]
+        await core.tg("sendMessage", chat_id=chat, text=msg,
+                      reply_markup={"inline_keyboard": [[{"text": btn, "web_app": {"url": core.BASE_URL}}]]})
+
+
+@app.post("/api/tg/webhook/{secret}")
+async def tg_webhook(secret: str, request: Request, bg: BackgroundTasks,
+                     x_telegram_bot_api_secret_token: str = Header(default="")):
+    if not (hmac.compare_digest(secret, core.WEBHOOK_SECRET) and hmac.compare_digest(x_telegram_bot_api_secret_token, core.WEBHOOK_SECRET)):
+        raise HTTPException(403, "forbidden")
+    bg.add_task(handle_update, await request.json())
+    return {"ok": True}
