@@ -6,119 +6,214 @@
 <title>Админка</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
+:root{--bg:#f7f1e7;--card:#fffdf9;--ink:#2a1d14;--muted:#7a6a5c;--line:#e8dccb;--accent:#8a5a1c;--chip:#f0e6d6;--bad:#b3341f;--ok:#2f6b3a}
 *{box-sizing:border-box}
-body{margin:0;font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f3ef;color:#1d2023;padding-bottom:40px}
-header{position:sticky;top:0;background:#1d2023;color:#fff;padding:12px 14px;display:flex;gap:8px;align-items:center;z-index:5}
-header b{flex:1;font-size:17px}
-.tab{background:none;border:1px solid #555;color:#fff;border-radius:10px;padding:8px 12px;font-weight:600}
-.tab.on{background:#fff;color:#1d2023}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:10px 12px}
+.brand{font-weight:800;font-size:16px;margin-bottom:8px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tab{background:transparent;border:1px solid #6b5a4c;color:#fff;border-radius:10px;padding:8px 4px;font-weight:700;font-size:14px}
+.tab.on{background:#fff;color:var(--ink);border-color:#fff}
 main{padding:12px;max-width:720px;margin:0 auto}
-.card{background:#fff;border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px #0001}
-.row{display:flex;justify-content:space-between;gap:8px;align-items:center}
-.muted{color:#6b7177;font-size:13px}
-.pill{display:inline-block;background:#e8efe6;color:#2a5a2a;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700}
-.pill.no{background:#f5e3e3;color:#8a2323}
-select,input,textarea{width:100%;padding:10px;border:1px solid #cfd3d6;border-radius:10px;font:inherit;background:#fff}
-label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
-button.b{background:#1d2023;color:#fff;border:0;border-radius:10px;padding:11px 14px;font-weight:700;font:inherit;font-weight:700;cursor:pointer}
-button.g{background:#e6e8ea;color:#1d2023}
-button.r{background:#b3261e}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.muted{color:var(--muted);font-size:13px}
+.pill{display:inline-block;background:var(--chip);border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.pill.no{background:#f6e0dc;color:var(--bad)}.pill.yes{background:#e3efe3;color:var(--ok)}
+h2{font-size:16px;margin:0 0 4px}
+label{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.b{border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer;background:var(--ink);color:#fff}
+.b.g{background:var(--chip);color:var(--ink)}.b.full{width:100%}.b.sm{padding:7px 12px;font-size:13px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{border:1px solid #cfd3d6;border-radius:99px;padding:6px 12px;background:#fff;cursor:pointer;font-size:13px}
-.chip.on{background:#1d2023;color:#fff;border-color:#1d2023}
-.sw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:1px solid #0003}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.thumb{width:56px;height:56px;border-radius:10px;object-fit:cover;background:#e6e8ea}
-.msg{padding:30px 14px;text-align:center}
+.chip{border:1px solid var(--line);border-radius:99px;padding:7px 12px;background:#fff;cursor:pointer;font-size:13px}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2 label{margin-top:12px}
+.thumb{width:56px;height:56px;border-radius:10px;object-fit:cover;background:var(--chip);flex:none}
+.plist .card{display:flex;align-items:center;gap:12px;cursor:pointer;padding:10px 12px}
+.plist .card>.info{flex:1;min-width:0}
+.thumb.ph{display:grid;place-items:center;font-size:22px}
+a{color:var(--accent);font-weight:700}
+.plist b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.items{margin:8px 0;padding:8px 0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);font-size:14px}
+.items div{display:flex;justify-content:space-between;gap:8px}
+.ed{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;margin-bottom:10px}
+.pair{display:grid;gap:4px}
+.ed.one{grid-template-columns:1fr auto}
+.x{border:0;background:var(--chip);border-radius:8px;width:40px;height:84px;font-size:20px;cursor:pointer}
+.ed.one .x{height:42px}
+.x:disabled{opacity:.35;cursor:not-allowed}
+.kimg{width:40px;height:40px;border-radius:8px;object-fit:cover;background:var(--chip)}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;z-index:50;max-width:90%;text-align:center}
+.msg{padding:40px 14px;text-align:center}
+.chk{display:flex;align-items:center;gap:10px;font-weight:600;margin-top:12px;font-size:14px}
+.chk input{width:20px;height:20px;margin:0}
+.filters{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px}
 </style>
 </head>
 <body>
-<header><b id="brand">Админка</b><button class="tab on" id="tOrders">Заказы</button><button class="tab" id="tProd">Товары</button></header>
+<header>
+  <div class="brand" id="brand">Админка</div>
+  <div class="tabs"><button class="tab on" data-tab="orders">Заказы</button><button class="tab" data-tab="prod">Товары</button><button class="tab" data-tab="set">Настройки</button></div>
+</header>
 <main id="app"><div class="msg muted">Загрузка…</div></main>
 <script>
 (function(){
+'use strict';
 var W=window.Telegram&&Telegram.WebApp;if(W){W.ready();W.expand()}
-var INIT=W&&W.initData||'';var KN={espresso:'Эспрессо (чашка)',latte:'Кофе с молоком (чашка)',iced:'Холодный напиток (стакан)',tea:'Чай (чайник)',croissant:'Круассан',cake:'Торт, десерт',cookie:'Печенье',sandwich:'Сэндвич'};
-var META=null,tab='orders',orders=[],prods=[],edit=null;
-var ST={new:'Новый',accepted:'Принят',shipping:'В пути / готов',done:'Выполнен',cancelled:'Отменён'};
+var INIT=W&&W.initData||'';
+var META=null,tab='orders',orders=[],prods=[],edit=null,ofilter='active',draft=null;
+var ST={new:'Новый',accepted:'Готовится',shipping:'В пути',done:'Выполнен',cancelled:'Отменён'};
+var ERR={name_required:'Введите название хотя бы на одном языке',bad_product:'Выберите категорию и иллюстрацию',need_size:'Выберите хотя бы один объём',
+  bad_image:'Нужен файл jpg, png или webp',image_too_big:'Фото больше 5 МБ',cat_in_use:'В этой категории есть товары. Сначала перенесите их в другую категорию.',
+  kind_in_use:'Эту иллюстрацию используют товары. Сначала выберите им другую.',builtin_kind:'Встроенную иллюстрацию удалить нельзя',bad_size:'Объём: от 1 до 12 символов',
+  too_many_items:'Слишком много пунктов',duplicate:'Повтор в списке',need_one:'Нужна хотя бы одна категория',forbidden:'Нет прав администратора',bad_auth:'Откройте админку из Telegram'};
 function $(s){return document.querySelector(s)}
+function $$(s){return Array.prototype.slice.call(document.querySelectorAll(s))}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function money(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' сум'}
-function api(p,o){o=o||{};var h={'X-Init-Data':INIT};if(o.body&&!(o.body instanceof FormData)){h['Content-Type']='application/json';o.body=JSON.stringify(o.body)}
-  return fetch(p,{method:o.method||'GET',headers:h,body:o.body}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.detail||r.status);return j})})}
-var ERR={name_required:'Введите название хотя бы на одном языке',bad_product:'Проверьте категорию и размеры',bad_image:'Нужен файл jpg, png или webp',image_too_big:'Фото больше 5 МБ'};
-function say(m){alert(m)}
-function load(){
-  var a=api('/api/admin/orders'),b=api('/api/admin/products');
-  return Promise.all([a,b]).then(function(r){orders=r[0];prods=r[1];render()})
-}
+function money(n){return new Intl.NumberFormat('ru-RU').format(n)+' сум'}
+function api(p,o){o=o||{};var h={'X-Init-Data':INIT};var body=o.body;if(body&&!(body instanceof FormData)){h['Content-Type']='application/json';body=JSON.stringify(body)}
+  return fetch(p,{method:o.method||'GET',headers:h,body:body}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.detail||('HTTP '+r.status));return j})})}
+function toast(m){var d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(function(){d.remove()},3200)}
+function fail(e){toast(ERR[e.message]||('Ошибка: '+e.message))}
+function catName(k){var c=META.cats.filter(function(x){return x.key===k})[0];return c?c.ru:k}
+function stLabel(o,k){return k==='shipping'&&o.delivery==='pickup'?'Готов к выдаче':ST[k]}
+function loadAll(){return Promise.all([api('/api/admin/meta'),api('/api/admin/orders'),api('/api/admin/products')]).then(function(r){META=r[0];orders=r[1];prods=r[2];$('#brand').textContent=META.shop_name+' · админка'})}
 function render(){
-  $('#tOrders').className='tab'+(tab==='orders'?' on':'');$('#tProd').className='tab'+(tab==='prod'?' on':'');
+  $$('.tab').forEach(function(b){b.className='tab'+(b.dataset.tab===tab?' on':'')});
   if(tab==='orders')return renderOrders();
+  if(tab==='set')return renderSettings();
   if(edit)return renderForm();
   renderProds();
 }
+/* ---------- orders ---------- */
 function renderOrders(){
-  if(!orders.length){$('#app').innerHTML='<div class="msg muted">Заказов пока нет</div>';return}
-  $('#app').innerHTML=orders.map(function(o){
+  var list=orders.filter(function(o){return ofilter==='all'||(ofilter==='active'?(o.status!=='done'&&o.status!=='cancelled'):o.status===ofilter)});
+  var f=[['active','Активные'],['all','Все'],['done','Выполненные'],['cancelled','Отменённые']];
+  var h='<div class="filters">'+f.map(function(x){return '<span class="chip'+(ofilter===x[0]?' on':'')+'" data-of="'+x[0]+'">'+x[1]+'</span>'}).join('')+'</div>';
+  if(!list.length)h+='<div class="msg muted">Заказов нет</div>';
+  h+=list.map(function(o){
     var d=new Date(o.created*1000).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-    return '<div class="card"><div class="row"><b>#'+o.no+'</b><span class="pill'+(o.status==='cancelled'?' no':'')+'">'+ST[o.status]+'</span></div>'+
-    '<div class="muted">'+d+' · '+(o.delivery==='pickup'?'Самовывоз':'Курьер')+' · '+(o.pay==='click'?'Click':'Наличные')+' · '+(o.paid?'оплачен':'не оплачен')+'</div>'+
-    '<div style="margin:6px 0"><b>'+esc(o.name)+'</b> · <a href="tel:'+esc(o.phone)+'">'+esc(o.phone)+'</a></div>'+
-    (o.addr?'<div>'+esc(o.addr)+'</div>':'')+(o.note?'<div class="muted">'+esc(o.note)+'</div>':'')+
-    '<div style="margin:6px 0">'+o.items.map(function(i){return esc(i.n.ru)+(i.size&&i.size!=='std'?' · '+esc(i.size):'')+' × '+i.qty}).join('<br>')+'</div>'+
-    '<div class="row"><b>'+money(o.total)+'</b><select data-no="'+o.no+'" style="width:auto">'+Object.keys(ST).map(function(k){return '<option value="'+k+'"'+(k===o.status?' selected':'')+'>'+ST[k]+'</option>'}).join('')+'</select></div></div>'
+    return '<div class="card"><div class="row"><h2>Заказ #'+o.no+'</h2><span class="pill'+(o.status==='cancelled'?' no':o.status==='done'?' yes':'')+'">'+stLabel(o,o.status)+'</span></div>'+
+    '<div class="muted">'+d+' · '+(o.delivery==='pickup'?'Самовывоз':'Доставка')+' · '+(o.pay==='click'?'Click':'Наличные')+' · '+(o.paid?'оплачен':'не оплачен')+'</div>'+
+    '<div style="margin-top:8px"><b>'+esc(o.name)+'</b> · <a href="tel:'+esc(o.phone.replace(/[^\d+]/g,''))+'">'+esc(o.phone)+'</a></div>'+
+    (o.addr?'<div>'+esc(o.addr)+'</div>':'')+(o.note?'<div class="muted">Комментарий: '+esc(o.note)+'</div>':'')+
+    '<div class="items">'+o.items.map(function(i){return '<div><span>'+esc(i.n.ru)+(i.size&&i.size!=='std'?', '+esc(i.size):'')+' × '+i.qty+'</span><span>'+money(i.sum)+'</span></div>'}).join('')+
+    (o.discount?'<div class="muted"><span>Скидка</span><span>−'+money(o.discount)+'</span></div>':'')+
+    (o.delivery==='courier'?'<div class="muted"><span>Доставка</span><span>'+(o.shipping?money(o.shipping):'бесплатно')+'</span></div>':'')+'</div>'+
+    '<div class="row"><b>Итого: '+money(o.total)+'</b><select data-no="'+o.no+'" style="width:auto;max-width:55%">'+Object.keys(ST).map(function(k){return '<option value="'+k+'"'+(k===o.status?' selected':'')+'>'+stLabel(o,k)+'</option>'}).join('')+'</select></div></div>'
   }).join('');
-  document.querySelectorAll('select[data-no]').forEach(function(s){s.onchange=function(){
-    api('/api/admin/orders/'+s.dataset.no+'/status',{method:'POST',body:{status:s.value}}).then(load).catch(function(e){say('Ошибка: '+e.message)})}})
+  $('#app').innerHTML=h;
+  $$('[data-of]').forEach(function(c){c.onclick=function(){ofilter=c.dataset.of;renderOrders()}});
+  $$('select[data-no]').forEach(function(s){s.onchange=function(){
+    api('/api/admin/orders/'+s.dataset.no+'/status',{method:'POST',body:{status:s.value}}).then(function(o){
+      orders=orders.map(function(x){return x.no===o.no?o:x});toast('Статус изменён, клиент получил сообщение');renderOrders()}).catch(fail)}});
 }
+/* ---------- products ---------- */
 function renderProds(){
-  $('#app').innerHTML='<button class="b" id="add" style="width:100%;margin-bottom:10px">+ Новый товар</button>'+prods.map(function(p){
-    return '<div class="card row" data-id="'+p.id+'" style="cursor:pointer"><div class="row" style="gap:10px;justify-content:flex-start">'+(p.image?'<img class="thumb" src="'+esc(p.image)+'">':'<div class="thumb"></div>')+
-    '<div><b>'+esc(p.n.ru)+'</b><div class="muted">'+money(p.price)+(p.active?'':' · скрыт')+'</div></div></div><span class="muted">›</span></div>'}).join('');
-  $('#add').onclick=function(){edit={id:null,cat:'tee',kind:'tee',n:{uz:'',ru:''},d:{uz:'',ru:''},m:{uz:'',ru:''},price:0,old:0,colors:['std'],sizes:['std'],out:[],extra:{},hot:0,active:true,image:''};render()};
-  document.querySelectorAll('[data-id]').forEach(function(c){c.onclick=function(){edit=JSON.parse(JSON.stringify(prods.filter(function(p){return p.id==c.dataset.id})[0]));render()}})
+  var h='<button class="b full" id="add" style="margin-bottom:10px">+ Новый товар</button><div class="plist">';
+  META.cats.forEach(function(c){
+    var ps=prods.filter(function(p){return p.cat===c.key});if(!ps.length)return;
+    h+='<div class="muted" style="margin:14px 2px 6px;font-weight:700">'+esc(c.ru)+'</div>'+ps.map(function(p){
+      return '<div class="card" data-id="'+p.id+'">'+(p.image?'<img class="thumb" src="'+esc(p.image)+'" alt="">':kindThumb(p.kind))+
+      '<div class="info"><b>'+esc(p.n.ru)+'</b><div class="muted">'+money(p.price)+(p.active?'':' · скрыт')+(p.out.length&&p.out.length===p.sizes.length?' · закончился':'')+'</div></div><span class="muted">›</span></div>'}).join('');
+  });
+  $('#app').innerHTML=h+'</div>';
+  $('#add').onclick=function(){edit={id:null,cat:META.cats[0].key,kind:META.kinds[0].key,n:{uz:'',ru:''},d:{uz:'',ru:''},m:{uz:'',ru:''},price:0,old:0,colors:['std'],sizes:['std'],out:[],extra:{},hot:0,active:true,image:''};render();scrollTo(0,0)};
+  $$('[data-id]').forEach(function(c){c.onclick=function(){edit=JSON.parse(JSON.stringify(prods.filter(function(p){return p.id==c.dataset.id})[0]));edit.extra=edit.extra||{};render();scrollTo(0,0)}});
 }
+function kindThumb(k){var x=META.kinds.filter(function(y){return y.key===k})[0];if(x&&x.image)return '<img class="thumb" src="'+esc(x.image)+'" alt="">';
+  var em={espresso:'☕',latte:'☕',iced:'🧋',tea:'🫖',croissant:'🥐',cake:'🍰',cookie:'🍪',sandwich:'🥪'};return '<div class="thumb ph">'+(em[k]||'⭐')+'</div>'}
 function chips(items,sel,key,labelFn){return '<div class="chips" data-k="'+key+'">'+items.map(function(i){return '<span class="chip'+(sel.indexOf(i)>=0?' on':'')+'" data-v="'+esc(i)+'">'+labelFn(i)+'</span>'}).join('')+'</div>'}
 function renderForm(){
-  var e=edit,M=META,all=[].concat(M.size_sets.coffee,M.size_sets.single);e.extra=e.extra||{};
-  var sizeOpts=Array.from(new Set(all.concat(e.sizes)));
-  $('#app').innerHTML='<div class="card"><b>'+(e.id?'Редактировать товар':'Новый товар')+'</b>'+
-  '<label>Название (ruscha)</label><input id="nr" value="'+esc(e.n.ru)+'"><label>Nomi (oʻzbekcha)</label><input id="nu" value="'+esc(e.n.uz)+'">'+
-  '<label>Описание RU</label><textarea id="dr" rows="2">'+esc(e.d.ru)+'</textarea><label>Tavsif UZ</label><textarea id="du" rows="2">'+esc(e.d.uz)+'</textarea>'+
-  '<label>Состав / заметка RU (необязательно)</label><input id="mr" value="'+esc(e.m.ru)+'"><label>Tarkibi UZ (ixtiyoriy)</label><input id="mu" value="'+esc(e.m.uz)+'">'+
-  '<div class="grid2"><div><label>Цена (базовый объём), сум</label><input id="pr" type="number" inputmode="numeric" value="'+e.price+'"></div><div><label>Старая цена (0 — нет)</label><input id="old" type="number" inputmode="numeric" value="'+e.old+'"></div></div>'+
-  '<div class="grid2"><div><label>Категория</label><select id="cat">'+Object.keys(M.cats).map(function(k){return '<option value="'+k+'"'+(k===e.cat?' selected':'')+'>'+M.cats[k]+'</option>'}).join('')+'</select></div>'+
-  '<div><label>Вид иллюстрации</label><select id="kind">'+M.kinds.map(function(k){return '<option value="'+k+'"'+(k===e.kind?' selected':'')+'>'+(KN[k]||k)+'</option>'}).join('')+'</select></div></div>'+
-  '<label>Объёмы (если выбор не нужен, оставьте «Один размер»)</label>'+chips(sizeOpts,e.sizes,'sizes',function(z){return z==='std'?'Один размер':esc(z)})+
-  e.sizes.filter(function(z){return z!=='std'}).map(function(z){return '<label>Доплата за '+esc(z)+', сум (0 если без доплаты)</label><input type="number" inputmode="numeric" data-extra="'+esc(z)+'" value="'+(e.extra[z]||0)+'">'}).join('')+
-  '<label>Закончилось (временно скрыть вариант)</label>'+chips(e.sizes,e.out,'out',function(z){return z==='std'?'Весь товар':esc(z)})+
-  '<label><input type="checkbox" id="hot" style="width:auto" '+(e.hot?'checked':'')+'> Хит (показывать выше)</label>'+
-  '<label><input type="checkbox" id="act" style="width:auto" '+(e.active?'checked':'')+'> Показывать в магазине</label>'+
-  (e.id?'<label>Фото (jpg/png/webp, до 5 МБ)</label>'+(e.image?'<img class="thumb" src="'+esc(e.image)+'" style="width:90px;height:90px"><br>':'')+'<input type="file" id="file" accept="image/*">'+(e.image?'<button class="b g" id="rmimg" style="margin-top:6px">Убрать фото</button>':''):'<div class="muted" style="margin-top:8px">Фото можно добавить после сохранения.</div>')+
-  '<div class="row" style="margin-top:14px"><button class="b g" id="cancel">Назад</button><button class="b" id="save">Сохранить</button></div></div>';
-  document.querySelectorAll('.chips').forEach(function(box){box.onclick=function(ev){var c=ev.target.closest('.chip');if(!c)return;var k=box.dataset.k,v=c.dataset.v,a=e[k],i=a.indexOf(v);
-    if(i>=0)a.splice(i,1);else a.push(v);if(k==='sizes')e.out=e.out.filter(function(x){return e.sizes.indexOf(x)>=0});collect();render()}});
+  var e=edit,sizeOpts=['std'].concat(META.sizes);
+  e.sizes.forEach(function(z){if(sizeOpts.indexOf(z)<0)sizeOpts.push(z)});
+  var sl=function(z){return z==='std'?'Без выбора объёма':esc(z)};
+  $('#app').innerHTML='<div class="card"><div class="row"><h2>'+(e.id?'Редактирование':'Новый товар')+'</h2><button class="b g sm" id="cancel">Назад</button></div>'+
+  '<label>Название по-русски</label><input id="nr" value="'+esc(e.n.ru)+'" maxlength="100">'+
+  '<label>Nomi oʻzbekcha</label><input id="nu" value="'+esc(e.n.uz)+'" maxlength="100">'+
+  '<label>Описание по-русски</label><textarea id="dr" rows="2" maxlength="400">'+esc(e.d.ru)+'</textarea>'+
+  '<label>Tavsif oʻzbekcha</label><textarea id="du" rows="2" maxlength="400">'+esc(e.d.uz)+'</textarea>'+
+  '<label>Состав по-русски (необязательно)</label><input id="mr" value="'+esc(e.m.ru)+'" maxlength="150">'+
+  '<label>Tarkibi oʻzbekcha (ixtiyoriy)</label><input id="mu" value="'+esc(e.m.uz)+'" maxlength="150">'+
+  '<div class="grid2"><div><label>Цена, сум</label><input id="pr" type="number" inputmode="numeric" min="0" value="'+e.price+'"></div><div><label>Старая цена</label><input id="old" type="number" inputmode="numeric" min="0" value="'+(e.old||'')+'" placeholder="нет"></div></div>'+
+  '<div class="grid2"><div><label>Категория</label><select id="cat">'+META.cats.map(function(c){return '<option value="'+esc(c.key)+'"'+(c.key===e.cat?' selected':'')+'>'+esc(c.ru)+'</option>'}).join('')+'</select></div>'+
+  '<div><label>Иллюстрация</label><select id="kind">'+META.kinds.map(function(k){return '<option value="'+esc(k.key)+'"'+(k.key===e.kind?' selected':'')+'>'+esc(k.ru)+'</option>'}).join('')+'</select></div></div>'+
+  '<label>Объёмы</label>'+chips(sizeOpts,e.sizes,'sizes',sl)+
+  (e.sizes[0]!=='std'?'<div class="muted" style="margin-top:6px">Цена выше — за первый объём. Для остальных укажите доплату.</div>'+
+    e.sizes.slice(1).map(function(z){return '<label>Доплата за '+esc(z)+', сум</label><input type="number" inputmode="numeric" min="0" data-extra="'+esc(z)+'" value="'+(e.extra[z]||0)+'">'}).join(''):'')+
+  '<label>Закончилось</label>'+chips(e.sizes,e.out,'out',function(z){return z==='std'?'Товар закончился':esc(z)})+
+  '<div class="chk"><input type="checkbox" id="hot" '+(e.hot?'checked':'')+'><label for="hot" style="margin:0">Хит, показывать выше</label></div>'+
+  '<div class="chk"><input type="checkbox" id="act" '+(e.active?'checked':'')+'><label for="act" style="margin:0">Показывать в меню</label></div>'+
+  (e.id?'<label>Фото (jpg, png, webp, до 5 МБ)</label><div class="row" style="justify-content:flex-start">'+(e.image?'<img class="thumb" src="'+esc(e.image)+'" alt="" style="width:84px;height:84px">':'')+
+    '<input type="file" id="file" accept="image/jpeg,image/png,image/webp" style="flex:1"></div>'+(e.image?'<button class="b g sm" id="rmimg" style="margin-top:8px">Убрать фото</button>':''):'<div class="muted" style="margin-top:12px">Фото можно добавить после сохранения.</div>')+
+  '<button class="b full" id="save" style="margin-top:16px">Сохранить</button></div>';
+  $$('.chips').forEach(function(box){box.onclick=function(ev){var c=ev.target.closest('.chip');if(!c)return;collect();var k=box.dataset.k,v=c.dataset.v,a=e[k],i=a.indexOf(v);
+    if(k==='sizes'){if(v==='std'){e.sizes=['std']}else{e.sizes=e.sizes.filter(function(z){return z!=='std'});i=e.sizes.indexOf(v);if(i>=0)e.sizes.splice(i,1);else e.sizes.push(v);
+      e.sizes.sort(function(a,b){return sizeOpts.indexOf(a)-sizeOpts.indexOf(b)});if(!e.sizes.length)e.sizes=['std']}
+      e.out=e.out.filter(function(x){return e.sizes.indexOf(x)>=0})}
+    else{if(i>=0)a.splice(i,1);else a.push(v)}
+    renderForm()}});
   $('#cancel').onclick=function(){edit=null;render()};
   $('#save').onclick=save;
-  if($('#rmimg'))$('#rmimg').onclick=function(){api('/api/admin/products/'+e.id+'/image',{method:'DELETE'}).then(function(){e.image='';return load().then(function(){})}).then(function(){render()})};
-  if($('#file'))$('#file').onchange=function(){var f=this.files[0];if(!f)return;var fd=new FormData();fd.append('file',f);
-    api('/api/admin/products/'+e.id+'/image',{method:'POST',body:fd}).then(function(r){e.image=r.image;collect();render()}).catch(function(x){say('Фото не загружено: '+x.message)})};
+  if($('#rmimg'))$('#rmimg').onclick=function(){collect();api('/api/admin/products/'+e.id+'/image',{method:'DELETE'}).then(function(){e.image='';refreshProds();renderForm()}).catch(fail)};
+  if($('#file'))$('#file').onchange=function(){var f=this.files[0];if(!f)return;collect();var fd=new FormData();fd.append('file',f);
+    api('/api/admin/products/'+e.id+'/image',{method:'POST',body:fd}).then(function(r){e.image=r.image;refreshProds();renderForm();toast('Фото загружено')}).catch(fail)};
 }
+function refreshProds(){return api('/api/admin/products').then(function(r){prods=r})}
 function collect(){var e=edit;if(!$('#nr'))return;e.n.ru=$('#nr').value;e.n.uz=$('#nu').value;e.d.ru=$('#dr').value;e.d.uz=$('#du').value;e.m.ru=$('#mr').value;e.m.uz=$('#mu').value;
-  e.price=+$('#pr').value||0;e.old=+$('#old').value||0;e.cat=$('#cat').value;e.kind=$('#kind').value;e.hot=$('#hot').checked?1:0;e.active=$('#act').checked;e.extra=e.extra||{};document.querySelectorAll('[data-extra]').forEach(function(i){e.extra[i.dataset.extra]=+i.value||0})}
+  e.price=+$('#pr').value||0;e.old=+$('#old').value||0;e.cat=$('#cat').value;e.kind=$('#kind').value;e.hot=$('#hot').checked?1:0;e.active=$('#act').checked;
+  $$('[data-extra]').forEach(function(i){e.extra[i.dataset.extra]=+i.value||0})}
 function save(){
   collect();var e=edit;
-  var body={cat:e.cat,kind:e.kind,n:e.n,d:e.d,m:e.m,price:e.price,old:e.old,colors:e.colors,sizes:e.sizes,out:e.out,extra:e.extra,hot:e.hot,active:e.active};
+  if(!e.price){toast('Укажите цену');return}
+  var extra={};e.sizes.slice(1).forEach(function(z){extra[z]=e.extra[z]||0});
+  var body={cat:e.cat,kind:e.kind,n:e.n,d:e.d,m:e.m,price:e.price,old:e.old,colors:['std'],sizes:e.sizes,out:e.out,extra:extra,hot:e.hot,active:e.active};
+  $('#save').disabled=true;
   api(e.id?'/api/admin/products/'+e.id:'/api/admin/products',{method:e.id?'PUT':'POST',body:body}).then(function(p){
-    if(!e.id){edit=p;return load().then(function(){render();say('Сохранено. Теперь можно добавить фото.')})}
-    edit=null;return load()}).catch(function(x){say(ERR[x.message]||('Ошибка: '+x.message))})
+    return refreshProds().then(function(){if(!e.id){edit=p;edit.extra=edit.extra||{};renderForm();toast('Сохранено. Теперь можно добавить фото.')}else{edit=null;render();toast('Сохранено')}})
+  }).catch(function(x){$('#save').disabled=false;fail(x)})
 }
-$('#tOrders').onclick=function(){tab='orders';edit=null;render()};
-$('#tProd').onclick=function(){tab='prod';render()};
-if(!INIT){$('#app').innerHTML='<div class="msg">Откройте админку из Telegram: отправьте боту /admin.</div>'}
-else api('/api/admin/meta').then(function(m){META=m;$('#brand').textContent=m.shop_name+' · админка';return load()}).catch(function(e){$('#app').innerHTML='<div class="msg">Нет доступа ('+esc(e.message)+'). Ваш Telegram ID должен быть в ADMIN_IDS.</div>'});
-setInterval(function(){if(tab==='orders'&&META)api('/api/admin/orders').then(function(r){orders=r;if(tab==='orders'&&!document.activeElement.matches('select'))renderOrders()}).catch(function(){})},20000);
+/* ---------- settings: categories, illustrations, volumes ---------- */
+function renderSettings(){
+  if(!draft)draft={cats:JSON.parse(JSON.stringify(META.cats)),kinds:JSON.parse(JSON.stringify(META.kinds)),sizes:META.sizes.slice()};
+  var D=draft;
+  var nameRow=function(list,x,i,canDel,extra){return '<div class="ed"><div class="pair"><input data-l="'+list+'" data-i="'+i+'" data-f="ru" value="'+esc(x.ru)+'" placeholder="По-русски" maxlength="40">'+
+    '<input data-l="'+list+'" data-i="'+i+'" data-f="uz" value="'+esc(x.uz)+'" placeholder="Oʻzbekcha" maxlength="40"></div>'+
+    '<button class="x" data-del="'+list+'" data-i="'+i+'"'+(canDel?'':' disabled')+' aria-label="Удалить">×</button>'+(extra||'')+'</div>'};
+  $('#app').innerHTML=
+  '<div class="card"><h2>Категории меню</h2><div class="muted" style="margin-bottom:10px">Кнопки над меню. Категорию с товарами удалить нельзя.</div>'+
+    D.cats.map(function(c,i){return nameRow('cats',c,i,!c.used)}).join('')+
+    '<div class="row" style="margin-top:8px"><button class="b g sm" data-add="cats">+ Категория</button><button class="b sm" data-save="cats">Сохранить</button></div></div>'+
+  '<div class="card"><h2>Иллюстрации</h2><div class="muted" style="margin-bottom:10px">Картинка товара, если у него нет своего фото. Встроенные можно только переименовать. Для новой загрузите значок.</div>'+
+    D.kinds.map(function(k,i){return nameRow('kinds',k,i,!k.builtin&&!k.used,
+      !k.builtin&&k.key?'<div style="grid-column:1/-1;display:flex;gap:8px;align-items:center;margin-bottom:6px">'+(k.image?'<img class="kimg" src="'+esc(k.image)+'" alt="">':'<span class="kimg"></span>')+
+        '<input type="file" accept="image/jpeg,image/png,image/webp" data-icon="'+esc(k.key)+'" style="flex:1"></div>':(!k.builtin?'<div class="muted" style="grid-column:1/-1;margin-bottom:6px">Значок можно загрузить после сохранения.</div>':''))}).join('')+
+    '<div class="row" style="margin-top:8px"><button class="b g sm" data-add="kinds">+ Иллюстрация</button><button class="b sm" data-save="kinds">Сохранить</button></div></div>'+
+  '<div class="card"><h2>Объёмы</h2><div class="muted" style="margin-bottom:10px">Варианты для напитков, например 250 ml или 0,5 L. Товары, где объём уже выбран, сохранят его.</div>'+
+    D.sizes.map(function(z,i){return '<div class="ed one"><input data-sz="'+i+'" value="'+esc(z)+'" maxlength="12" placeholder="350 ml"><button class="x" data-del="sizes" data-i="'+i+'" aria-label="Удалить">×</button></div>'}).join('')+
+    '<div class="row" style="margin-top:8px"><button class="b g sm" data-add="sizes">+ Объём</button><button class="b sm" data-save="sizes">Сохранить</button></div></div>';
+  $$('[data-l]').forEach(function(inp){inp.oninput=function(){D[inp.dataset.l][+inp.dataset.i][inp.dataset.f]=inp.value}});
+  $$('[data-sz]').forEach(function(inp){inp.oninput=function(){D.sizes[+inp.dataset.sz]=inp.value}});
+  $$('[data-del]').forEach(function(b){b.onclick=function(){D[b.dataset.del].splice(+b.dataset.i,1);renderSettings()}});
+  $$('[data-add]').forEach(function(b){b.onclick=function(){var l=b.dataset.add;D[l].push(l==='sizes'?'':{key:'',uz:'',ru:''});renderSettings();
+    var ins=$$(l==='sizes'?'[data-sz]':'[data-l="'+l+'"][data-f="ru"]');if(ins.length)ins[ins.length-1].focus()}});
+  $$('[data-save]').forEach(function(b){b.onclick=function(){
+    var l=b.dataset.save,url='/api/admin/settings/'+l,body;
+    if(l==='sizes')body={sizes:D.sizes.map(function(s){return s.trim()}).filter(Boolean)};
+    else body=D[l].filter(function(x){return (x.uz||'').trim()||(x.ru||'').trim()}).map(function(x){return{key:x.key||'',uz:x.uz||'',ru:x.ru||''}});
+    b.disabled=true;
+    api(url,{method:'PUT',body:body}).then(function(){return loadAll()}).then(function(){draft=null;renderSettings();toast('Сохранено')}).catch(function(e){b.disabled=false;fail(e)})}});
+  $$('[data-icon]').forEach(function(inp){inp.onchange=function(){var f=inp.files[0];if(!f)return;var fd=new FormData();fd.append('file',f);
+    api('/api/admin/kinds/'+encodeURIComponent(inp.dataset.icon)+'/icon',{method:'POST',body:fd}).then(function(){return loadAll()}).then(function(){draft=null;renderSettings();toast('Значок загружен')}).catch(fail)}});
+}
+$$('.tab').forEach(function(b){b.onclick=function(){tab=b.dataset.tab;edit=null;draft=null;render();scrollTo(0,0)}});
+if(!INIT){$('#app').innerHTML='<div class="msg">Откройте админку из Telegram: отправьте боту команду /admin.</div>'}
+else loadAll().then(render).catch(function(e){$('#app').innerHTML='<div class="msg">'+(e.message==='forbidden'?'Нет доступа. Добавьте ваш Telegram ID в ADMIN_IDS в файле /opt/uslub/.env и перезапустите: cd /opt/uslub && docker compose up -d':'Ошибка загрузки ('+esc(e.message)+'). Попробуйте позже.')+'</div>'});
+setInterval(function(){if(tab==='orders'&&META&&document.activeElement.tagName!=='SELECT')api('/api/admin/orders').then(function(r){if(JSON.stringify(r)!==JSON.stringify(orders)){orders=r;if(tab==='orders')renderOrders()}}).catch(function(){})},20000);
 })();
 </script>
 </body>

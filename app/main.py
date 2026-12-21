@@ -79,7 +79,10 @@ async def health():
 # ---------- public API ----------
 @app.get("/api/config")
 async def config():
-    return {"shop_name": core.SHOP_NAME, "promo_code": core.PROMO_CODE, "promo_percent": core.PROMO_PERCENT, "courier_fee": core.COURIER_FEE,
+    with conn() as c:
+        st = core.get_settings(c)
+    return {"cats": st["cats"], "kinds": [{"key": k["key"], "image": k["image"]} for k in st["kinds"]],
+            "shop_name": core.SHOP_NAME, "promo_code": core.PROMO_CODE, "promo_percent": core.PROMO_PERCENT, "courier_fee": core.COURIER_FEE,
             "free_from": core.FREE_SHIPPING_FROM, "click_enabled": core.CLICK_ENABLED}
 
 
@@ -211,7 +214,104 @@ async def click_complete(request: Request):
 # ---------- admin API ----------
 @app.get("/api/admin/meta")
 async def admin_meta(_=Depends(admin)):
-    return {"colors": core.COLORS, "cats": core.CATS, "kinds": core.KINDS, "size_sets": core.SIZE_SETS, "shop_name": core.SHOP_NAME, "statuses": core.STATUSES}
+    with conn() as c:
+        st = core.get_settings(c)
+        used_cats = {r[0] for r in c.execute("SELECT DISTINCT cat FROM products")}
+        used_kinds = {r[0] for r in c.execute("SELECT DISTINCT kind FROM products")}
+    for x in st["cats"]:
+        x["used"] = x["key"] in used_cats
+    for x in st["kinds"]:
+        x["used"] = x["key"] in used_kinds
+    return dict(st, shop_name=core.SHOP_NAME, statuses=core.STATUSES)
+
+
+class NameIn(BaseModel):
+    key: str = Field(default="", max_length=20)
+    uz: str = Field(default="", max_length=40)
+    ru: str = Field(default="", max_length=40)
+
+
+def _names(items, prefix, max_items):
+    out, seen = [], set()
+    if len(items) > max_items:
+        raise ApiError("too_many_items")
+    for it in items:
+        uz, ru = it.uz.strip(), it.ru.strip()
+        if not uz and not ru:
+            raise ApiError("name_required")
+        key = it.key.strip() or prefix + uuid.uuid4().hex[:6]
+        if key in seen:
+            raise ApiError("duplicate")
+        seen.add(key)
+        out.append({"key": key, "uz": uz or ru, "ru": ru or uz})
+    return out
+
+
+@app.put("/api/admin/settings/cats")
+async def admin_set_cats(body: list[NameIn], _=Depends(admin)):
+    cats = _names(body, "c", 20)
+    if not cats:
+        raise ApiError("need_one")
+    with conn() as c:
+        keep = {x["key"] for x in cats}
+        used = {r[0] for r in c.execute("SELECT DISTINCT cat FROM products")}
+        if used - keep:
+            raise ApiError("cat_in_use")
+        core.set_setting(c, "cats", cats)
+    return {"ok": True}
+
+
+@app.put("/api/admin/settings/kinds")
+async def admin_set_kinds(body: list[NameIn], _=Depends(admin)):
+    with conn() as c:
+        st = core.get_settings(c)
+        builtin = {k["key"] for k in st["kinds"] if k["builtin"]}
+        images = {k["key"]: k["image"] for k in st["kinds"]}
+        kinds = _names(body, "k", 40)
+        keys = {k["key"] for k in kinds}
+        if builtin - keys:
+            raise ApiError("builtin_kind")
+        used = {r[0] for r in c.execute("SELECT DISTINCT kind FROM products")}
+        if used - keys:
+            raise ApiError("kind_in_use")
+        core.set_setting(c, "kind_names", [k for k in kinds if k["key"] in builtin])
+        core.set_setting(c, "custom_kinds", [dict(k, image=images.get(k["key"], "")) for k in kinds if k["key"] not in builtin])
+    return {"ok": True}
+
+
+@app.post("/api/admin/kinds/{key}/icon")
+async def admin_kind_icon(key: str, file: UploadFile = File(...), _=Depends(admin)):
+    with conn() as c:
+        custom = [k for k in core.get_settings(c)["kinds"] if not k["builtin"]]
+    if key not in {k["key"] for k in custom}:
+        raise ApiError("builtin_kind")
+    path = await save_image(file, "kind-" + key)
+    with conn() as c:
+        for k in custom:
+            if k["key"] == key:
+                k["image"] = path
+        core.set_setting(c, "custom_kinds", [{x: k[x] for x in ("key", "uz", "ru", "image")} for k in custom])
+    return {"image": path}
+
+
+class SizesIn(BaseModel):
+    sizes: list[str]
+
+
+@app.put("/api/admin/settings/sizes")
+async def admin_set_sizes(body: SizesIn, _=Depends(admin)):
+    sizes = []
+    for s in body.sizes:
+        s = " ".join(s.split())
+        if not s or len(s) > 12 or s.lower() == "std":
+            raise ApiError("bad_size")
+        if s not in sizes:
+            sizes.append(s)
+    if len(sizes) > 12:
+        raise ApiError("too_many_items")
+    with conn() as c:
+        core.set_setting(c, "sizes", sizes)
+    return {"ok": True}
 
 
 @app.get("/api/admin/orders")
@@ -257,10 +357,16 @@ class ProductIn(BaseModel):
 
 
 def check_product(p: ProductIn):
-    if p.cat not in core.CATS or p.kind not in core.KINDS or not p.colors or not p.sizes:
+    with conn() as c:
+        st = core.get_settings(c)
+    if p.cat not in {x["key"] for x in st["cats"]} or p.kind not in {x["key"] for x in st["kinds"]}:
         raise ApiError("bad_product")
-    if any(c not in core.COLORS for c in p.colors):
-        raise ApiError("bad_product")
+    p.colors = ["std"]
+    p.sizes = [" ".join(s.split())[:12] for s in p.sizes if s.strip()][:12]
+    if not p.sizes:
+        raise ApiError("need_size")
+    if "std" in p.sizes and len(p.sizes) > 1:
+        p.sizes = [s for s in p.sizes if s != "std"]
     for k in ("n", "d", "m"):
         v = getattr(p, k)
         if not isinstance(v.get("uz", ""), str) or not isinstance(v.get("ru", ""), str):
@@ -271,7 +377,7 @@ def check_product(p: ProductIn):
     p.n = {"uz": nu or nr, "ru": nr or nu}
     return {"cat": p.cat, "kind": p.kind, "n": {k: str(p.n.get(k, ""))[:100] for k in ("uz", "ru")},
             "d": {k: str(p.d.get(k, ""))[:400] for k in ("uz", "ru")}, "m": {k: str(p.m.get(k, ""))[:150] for k in ("uz", "ru")},
-            "price": p.price, "old": p.old, "colors": p.colors, "sizes": [s[:10] for s in p.sizes][:12],
+            "price": p.price, "old": p.old, "colors": p.colors, "sizes": p.sizes,
             "out": [s for s in p.out if s in p.sizes],
             "extra": {k: max(0, min(int(v), 10_000_000)) for k, v in p.extra.items() if k in p.sizes}, "hot": p.hot, "active": p.active}
 
@@ -306,22 +412,28 @@ async def admin_hide_product(pid: int, _=Depends(admin)):
     return {"ok": True}
 
 
-@app.post("/api/admin/products/{pid}/image")
-async def admin_image(pid: int, file: UploadFile = File(...), _=Depends(admin)):
+async def save_image(file: UploadFile, prefix: str):
     ext = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}.get(file.content_type or "")
     if not ext:
         raise ApiError("bad_image")
     data = await file.read(5 * 1024 * 1024 + 1)
     if len(data) > 5 * 1024 * 1024:
         raise ApiError("image_too_big")
-    name = f"{pid}-{uuid.uuid4().hex[:8]}.{ext}"
+    name = f"{prefix}-{uuid.uuid4().hex[:8]}.{ext}"
     with open(os.path.join(core.IMG_DIR, name), "wb") as fh:
         fh.write(data)
+    return f"/img/{name}"
+
+
+@app.post("/api/admin/products/{pid}/image")
+async def admin_image(pid: int, file: UploadFile = File(...), _=Depends(admin)):
     with conn() as c:
         if not c.execute("SELECT 1 FROM products WHERE id=?", (pid,)).fetchone():
             raise HTTPException(404, "not_found")
-        c.execute("UPDATE products SET image=? WHERE id=?", (f"/img/{name}", pid))
-    return {"image": f"/img/{name}"}
+    path = await save_image(file, str(pid))
+    with conn() as c:
+        c.execute("UPDATE products SET image=? WHERE id=?", (path, pid))
+    return {"image": path}
 
 
 @app.delete("/api/admin/products/{pid}/image")

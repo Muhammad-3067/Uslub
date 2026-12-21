@@ -37,12 +37,26 @@ CLICK_ENABLED = bool(CLICK_SERVICE_ID and CLICK_MERCHANT_ID and CLICK_SECRET_KEY
 STATUSES = ["new", "accepted", "shipping", "done", "cancelled"]
 
 COLORS = {"std": {"h": "#6b4a35", "uz": "Standart", "ru": "Стандарт"}}
-CATS = {"coffee": "Кофе", "cold": "Холодные напитки", "tea": "Чай", "dessert": "Десерты", "food": "Сэндвичи"}
-KINDS = ["espresso", "latte", "iced", "tea", "croissant", "cake", "cookie", "sandwich"]
-SIZE_SETS = {
-    "coffee": ["250 ml", "350 ml", "450 ml"],
-    "single": ["std"],
-}
+# Default menu settings; the admin can change them (stored in the settings table)
+DEFAULT_CATS = [
+    {"key": "coffee", "uz": "Kofe", "ru": "Кофе"},
+    {"key": "cold", "uz": "Sovuq ichimliklar", "ru": "Холодные напитки"},
+    {"key": "tea", "uz": "Choy", "ru": "Чай"},
+    {"key": "dessert", "uz": "Shirinliklar", "ru": "Десерты"},
+    {"key": "food", "uz": "Sendvichlar", "ru": "Сэндвичи"},
+]
+BUILTIN_KINDS = [
+    {"key": "espresso", "uz": "Espresso (chashka)", "ru": "Эспрессо (чашка)"},
+    {"key": "latte", "uz": "Sutli kofe (chashka)", "ru": "Кофе с молоком (чашка)"},
+    {"key": "iced", "uz": "Sovuq ichimlik (stakan)", "ru": "Холодный напиток (стакан)"},
+    {"key": "tea", "uz": "Choy (choynak)", "ru": "Чай (чайник)"},
+    {"key": "croissant", "uz": "Kruassan", "ru": "Круассан"},
+    {"key": "cake", "uz": "Tort", "ru": "Торт, десерт"},
+    {"key": "cookie", "uz": "Pechenye", "ru": "Печенье"},
+    {"key": "sandwich", "uz": "Sendvich", "ru": "Сэндвич"},
+]
+DEFAULT_SIZES = ["250 ml", "350 ml", "450 ml"]
+LEGACY_CATS = ("tee", "shirt", "pants", "hoodie", "jacket", "shoes")
 
 
 class ApiError(Exception):
@@ -90,11 +104,29 @@ def init_db():
         cols = {r[1] for r in c.execute("PRAGMA table_info(products)")}
         if "extra" not in cols:
             c.execute("ALTER TABLE products ADD COLUMN extra TEXT DEFAULT '{}'")
-        marks = ",".join("?" * len(CATS))
-        c.execute(f"DELETE FROM products WHERE cat NOT IN ({marks})", tuple(CATS))
+        c.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT)")
+        c.execute(f"DELETE FROM products WHERE cat IN ({','.join('?' * len(LEGACY_CATS))})", LEGACY_CATS)
         if c.execute("SELECT COUNT(*) FROM products").fetchone()[0] == 0:
             for p in SEED:
                 put_product(c, None, p)
+
+
+def get_settings(c):
+    rows = dict(c.execute("SELECT key, value FROM settings").fetchall())
+    cats = json.loads(rows["cats"]) if "cats" in rows else [dict(x) for x in DEFAULT_CATS]
+    kinds = [dict(x, builtin=True, image="") for x in BUILTIN_KINDS]
+    names = {k["key"]: k for k in json.loads(rows.get("kind_names", "[]"))}
+    for k in kinds:
+        if k["key"] in names:
+            k["uz"], k["ru"] = names[k["key"]]["uz"], names[k["key"]]["ru"]
+    kinds += [dict(x, builtin=False) for x in json.loads(rows.get("custom_kinds", "[]"))]
+    sizes = json.loads(rows["sizes"]) if "sizes" in rows else list(DEFAULT_SIZES)
+    return {"cats": cats, "kinds": kinds, "sizes": sizes}
+
+
+def set_setting(c, key, value):
+    c.execute("INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+              (key, json.dumps(value, ensure_ascii=False)))
 
 
 def put_product(c, pid, p):
@@ -261,8 +293,8 @@ def _c(cat, kind, uz, ru, price, sizes, extra, hot, duz, dru, old=0):
             "extra": extra, "out": [], "hot": hot, "d": {"uz": duz, "ru": dru}, "m": {"uz": "", "ru": ""}}
 
 
-_V = SIZE_SETS["coffee"]
-_ONE = SIZE_SETS["single"]
+_V = DEFAULT_SIZES
+_ONE = ["std"]
 SEED = [
     _c("coffee", "espresso", "Espresso", "Эспрессо", 12000, _ONE, {}, 5, "Quyuq va boy ta'm, 30 ml.", "Насыщенный вкус, 30 мл."),
     _c("coffee", "latte", "Americano", "Американо", 15000, _V[:2], {"350 ml": 4000}, 6, "Espresso va issiq suv.", "Эспрессо с горячей водой."),

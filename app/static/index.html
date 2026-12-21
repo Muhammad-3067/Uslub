@@ -46,7 +46,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .iconbtn{position:relative;width:40px;height:40px;border-radius:12px;background:var(--chip);display:grid;place-items:center}
 .iconbtn svg{width:20px;height:20px}
 .badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 4px}
-.badge[hidden]{display:none}
+[hidden]{display:none!important}
 
 /* hero + controls */
 .promo{margin:14px 16px 0;border-radius:16px;background:var(--accent);color:var(--accent-ink);padding:16px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -63,6 +63,8 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .favbtn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .favbtn svg{width:18px;height:18px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:12px 16px 4px;scrollbar-width:none}
+.chips::after{content:'';flex:0 0 8px}
+.chips::-webkit-scrollbar{display:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;padding:8px 14px;border-radius:999px;background:var(--chip);font-weight:600;font-size:13px;white-space:nowrap}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
@@ -178,7 +180,7 @@ th{font-size:12px;color:var(--muted)}
       <button type="button" data-a="lang" data-v="ru" aria-pressed="false">RU</button>
     </div>
     <button type="button" class="iconbtn" data-a="openCart" id="hcart" aria-label="Cart">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h2.6l2.4 11.2a1.6 1.6 0 0 0 1.6 1.3h8.5a1.6 1.6 0 0 0 1.6-1.2l1.6-7.3H6.2"/></svg>
       <span class="badge" id="hcount" hidden>0</span>
     </button>
   </header>
@@ -207,7 +209,6 @@ th{font-size:12px;color:var(--muted)}
     </div>
   </div>
   <div class="chips" id="chips"></div>
-  <div class="note" data-i="sampleNote"></div>
   <main class="grid" id="grid"></main>
 </div>
 
@@ -224,30 +225,30 @@ th{font-size:12px;color:var(--muted)}
 var COL={std:{h:'#6b4a35',uz:'Standart',ru:'Стандарт'}};
 var P=[];
 var CFG={shop_name:'GoldStar',promo_code:'FIRST10',promo_percent:10,courier_fee:10000,free_from:100000,click_enabled:false};
-var CATS=['coffee','cold','tea','dessert','food'];
+
 var TX={
  uz:{tagline:'Qahva va shirinliklar',promoTitle:'Birinchi buyurtmaga -10%',promoText:'Savatda promokodni kiriting',search:'Menyudan qidirish',sampleNote:'',
   all:'Hammasi',sortPop:'Ommabop',sortAsc:'Avval arzonlari',sortDesc:'Avval qimmatlari',anySize:'Har qanday oʻlcham',size:'Hajm',color:'Rang',from:'dan',
   cat:{coffee:'Kofe',cold:'Sovuq ichimliklar',tea:'Choy',dessert:'Shirinliklar',food:'Sendvichlar'},
   none:'Hech narsa topilmadi',cur:'soʻm',pickSize:'Hajmni tanlang',add:'Savatga qoʻshish',chart:'Oʻlchamlar jadvali',mat:'Material',
   cart:'Savat',cartEmpty:'Savat boʻsh',toCatalog:'Katalogga qaytish',remove:'Oʻchirish',promo:'Promokod',apply:'Qoʻllash',promoOk:'Promokod qoʻllandi: -10%',promoBad:'Promokod topilmadi',
-  delivery:'Yetkazib berish',courier:'Kuryer',courierSub:'Shahar boʻylab 30–60 daqiqa',pickup:'Qahvaxonadan olib ketish',free:'Bepul',freeFrom:'100 000 soʻmdan boshlab bepul',
+  delivery:'Yetkazib berish',courier:'Kuryer',courierSub:'30–60 daqiqada',pickup:'Qahvaxonadan olib ketish',free:'Bepul',freeFrom:'100 000 soʻmdan boshlab bepul',
   sub:'Mahsulotlar',disc:'Chegirma',ship:'Yetkazib berish',total:'Jami',checkout:'Rasmiylashtirish',order:'Buyurtma',
   name:'Ismingiz',phone:'Telefon',addr:'Manzil',note:'Izoh (ixtiyoriy)',pay:'Toʻlov usuli',click:'Click orqali onlayn',cash:'Naqd pul, olganda',
   payClick:'Click orqali toʻlash',confirm:'Buyurtmani tasdiqlash',eName:'Ismingizni kiriting',ePhone:'Telefon raqamini toʻliq kiriting',eAddr:'Manzilni kiriting',
   clickTitle:'Click toʻlov sahifasi',clickDemo:'Demo: haqiqiy ishga tushirishda mijoz Click sahifasiga oʻtadi, buyurtma serveringiz Click javobini olgach toʻlangan deb belgilanadi.',
-  clickPay:'Toʻlovni tasdiqlash (demo)',cancel:'Bekor qilish',thanks:'Buyurtma qabul qilindi',orderNo:'Buyurtma raqami',thanksText:'buyurtmangiz qabul qilindi, tayyor boʻlganda xabar beramiz.',paid:'Toʻlandi (Click)',unpaid:'Toʻlov: olganda',back:'Orqaga',pcs:'dona',close:'Yopish',items:'mahsulot',catalog:'Katalog',myOrders:'Buyurtmalarim',noOrders:'Hozircha buyurtmalar yoʻq',noOrdersSub:'Birinchi buyurtmangiz shu yerda koʻrinadi.',stNew:'Qabul qilindi',stAccepted:'Tayyorlanmoqda',stShipping:'Yoʻlda',stPickup:'Olib ketishga tayyor',stDone:'Yetkazildi',stDonePick:'Olib ketildi',repeat:'Takrorlash',payOpen:'Click orqali toʻlash',payNote:'Toʻlovdan keyin buyurtma holati avtomatik yangilanadi.',notPaid:'Toʻlanmagan',errGeneric:'Xatolik yuz berdi. Qayta urinib koʻring.',errTg:'Doʻkonni Telegram ichida oching.',errPromo:'Promokod faqat birinchi buyurtma uchun.',errStock:'Tanlangan variant tugagan.',errPromoBad:'Promokod notoʻgʻri.',ordersErr:'Buyurtmalarni yuklab boʻlmadi.',stCancelled:'Bekor qilindi'},
+  clickPay:'Toʻlovni tasdiqlash (demo)',cancel:'Bekor qilish',thanks:'Buyurtma qabul qilindi',orderNo:'Buyurtma raqami',thanksText:'rahmat! Buyurtma tayyor boʻlganda Telegramda xabar beramiz.',paid:'Toʻlandi (Click)',unpaid:'Toʻlov: olganda',back:'Orqaga',pcs:'dona',close:'Yopish',items:'mahsulot',catalog:'Katalog',myOrders:'Buyurtmalarim',noOrders:'Hozircha buyurtmalar yoʻq',noOrdersSub:'Birinchi buyurtmangiz shu yerda koʻrinadi.',stNew:'Qabul qilindi',stAccepted:'Tayyorlanmoqda',stShipping:'Yoʻlda',stPickup:'Olib ketishga tayyor',stDone:'Yetkazildi',stDonePick:'Olib ketildi',repeat:'Takrorlash',payOpen:'Click orqali toʻlash',payNote:'Toʻlovdan keyin buyurtma holati avtomatik yangilanadi.',notPaid:'Toʻlanmagan',errGeneric:'Xatolik yuz berdi. Qayta urinib koʻring.',errTg:'Doʻkonni Telegram ichida oching.',errPromo:'Promokod faqat birinchi buyurtma uchun.',errStock:'Tanlangan variant tugagan.',errPromoBad:'Promokod notoʻgʻri.',ordersErr:'Buyurtmalarni yuklab boʻlmadi.',stCancelled:'Bekor qilindi'},
  ru:{tagline:'Кофе и десерты',promoTitle:'-10% на первый заказ',promoText:'Введите промокод в корзине',search:'Поиск по меню',sampleNote:'',
   all:'Все',sortPop:'Популярные',sortAsc:'Сначала дешевле',sortDesc:'Сначала дороже',anySize:'Любой размер',size:'Объём',color:'Цвет',from:'от',
   cat:{coffee:'Кофе',cold:'Холодные напитки',tea:'Чай',dessert:'Десерты',food:'Сэндвичи'},
   none:'Ничего не найдено',cur:'сум',pickSize:'Выберите объём',add:'В корзину',chart:'Таблица размеров',mat:'Материал',
   cart:'Корзина',cartEmpty:'Корзина пуста',toCatalog:'В каталог',remove:'Удалить',promo:'Промокод',apply:'Применить',promoOk:'Промокод применён: -10%',promoBad:'Промокод не найден',
-  delivery:'Доставка',courier:'Курьер',courierSub:'По городу 30–60 минут',pickup:'Самовывоз из кофейни',free:'Бесплатно',freeFrom:'Бесплатно от 100 000 сум',
+  delivery:'Доставка',courier:'Курьер',courierSub:'За 30–60 минут',pickup:'Самовывоз из кофейни',free:'Бесплатно',freeFrom:'Бесплатно от 100 000 сум',
   sub:'Товары',disc:'Скидка',ship:'Доставка',total:'Итого',checkout:'Оформить заказ',order:'Заказ',
   name:'Ваше имя',phone:'Телефон',addr:'Адрес',note:'Комментарий (по желанию)',pay:'Способ оплаты',click:'Онлайн через Click',cash:'Наличными при получении',
   payClick:'Оплатить через Click',confirm:'Подтвердить заказ',eName:'Введите имя',ePhone:'Введите номер полностью',eAddr:'Введите адрес',
   clickTitle:'Страница оплаты Click',clickDemo:'Демо: в рабочей версии клиент переходит на страницу Click, а заказ помечается оплаченным, когда ваш сервер получит ответ от Click.',
-  clickPay:'Подтвердить оплату (демо)',cancel:'Отмена',thanks:'Заказ принят',orderNo:'Номер заказа',thanksText:'ваш заказ принят, сообщим, когда он будет готов.',paid:'Оплачено (Click)',unpaid:'Оплата: при получении',back:'Назад',pcs:'шт.',close:'Закрыть',items:'товара',catalog:'Каталог',myOrders:'Мои заказы',noOrders:'Заказов пока нет',noOrdersSub:'Ваш первый заказ появится здесь.',stNew:'Принят',stAccepted:'Готовится',stShipping:'В пути',stPickup:'Готов к выдаче',stDone:'Доставлен',stDonePick:'Выдан',repeat:'Повторить',payOpen:'Оплатить через Click',payNote:'После оплаты статус заказа обновится автоматически.',notPaid:'Не оплачен',errGeneric:'Произошла ошибка. Попробуйте ещё раз.',errTg:'Откройте магазин внутри Telegram.',errPromo:'Промокод действует только на первый заказ.',errStock:'Выбранный вариант закончился.',errPromoBad:'Промокод неверный.',ordersErr:'Не удалось загрузить заказы.',stCancelled:'Отменён'}
+  clickPay:'Подтвердить оплату (демо)',cancel:'Отмена',thanks:'Заказ принят',orderNo:'Номер заказа',thanksText:'спасибо! Когда заказ будет готов, мы напишем вам в Telegram.',paid:'Оплачено (Click)',unpaid:'Оплата: при получении',back:'Назад',pcs:'шт.',close:'Закрыть',items:'товара',catalog:'Каталог',myOrders:'Мои заказы',noOrders:'Заказов пока нет',noOrdersSub:'Ваш первый заказ появится здесь.',stNew:'Принят',stAccepted:'Готовится',stShipping:'В пути',stPickup:'Готов к выдаче',stDone:'Доставлен',stDonePick:'Выдан',repeat:'Повторить',payOpen:'Оплатить через Click',payNote:'После оплаты статус заказа обновится автоматически.',notPaid:'Не оплачен',errGeneric:'Произошла ошибка. Попробуйте ещё раз.',errTg:'Откройте магазин внутри Telegram.',errPromo:'Промокод действует только на первый заказ.',errStock:'Выбранный вариант закончился.',errPromoBad:'Промокод неверный.',ordersErr:'Не удалось загрузить заказы.',stCancelled:'Отменён'}
 };
 
 /* ---------- state ---------- */
@@ -263,7 +264,7 @@ function money(n){return new Intl.NumberFormat('ru-RU').format(n)+' '+t('cur')}
 function prod(id){return P.filter(function(p){return p.id===id})[0]}
 function unit(p,z){return p.price+((p.extra&&p.extra[z])||0)}
 function sz(z){return !z||z==='std'?'':' · '+esc(z)}
-function fromTxt(p){var m=money(p.price),has=p.extra&&Object.keys(p.extra).some(function(k){return p.extra[k]>0});return !has?m:(S.lang==='ru'?t('from')+' '+m:m+' '+t('from'))}
+function fromTxt(p){var m=money(p.price),has=p.extra&&Object.keys(p.extra).some(function(k){return p.extra[k]>0});return !has?m:(S.lang==='ru'?t('from')+' '+m:m+t('from'))}
 
 /* ---------- garment art (sample illustrations) ---------- */
 function art(kind){
@@ -300,6 +301,8 @@ function art(kind){
   }else if(kind==='cookie'){
     b='<ellipse cx="100" cy="190" rx="70" ry="11" fill="#e4d3bd" '+o+'/><circle cx="100" cy="124" r="62" fill="#d49a52" '+o+'/>'+
       '<g fill="#4a2a17"><ellipse cx="78" cy="102" rx="9" ry="7"/><ellipse cx="118" cy="96" rx="8" ry="6"/><ellipse cx="132" cy="134" rx="9" ry="7"/><ellipse cx="94" cy="142" rx="8" ry="6"/><ellipse cx="70" cy="140" rx="6" ry="5"/><ellipse cx="108" cy="122" rx="6" ry="5"/></g>';
+  }else if(kind!=='sandwich'){
+    b='<path d="M100 52l15 31 34 5-25 24 6 34-30-16-30 16 6-34-25-24 34-5z" fill="'+gold+'" '+o+'/><ellipse cx="100" cy="196" rx="60" ry="10" fill="#e4d3bd" '+o+'/>';
   }else{
     b='<ellipse cx="100" cy="204" rx="76" ry="11" fill="#e4d3bd" '+o+'/><path d="M32 120h136l-10 72H42z" fill="#e8c48a" '+o+'/>'+
       '<path d="M30 118q12-26 70-26t70 26" fill="#efd5a2" '+o+'/><path d="M34 128q16 12 32 0t32 0 32 0 32 0" fill="#6aa84f" '+o+'/>'+
@@ -308,7 +311,8 @@ function art(kind){
   return '<svg viewBox="0 0 200 240" aria-hidden="true" focusable="false">'+b+'</svg>';
 }
 
-function artOf(p,c){return p.image?'<img src="'+esc(p.image)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:12px">':art(p.kind)}
+function pic(src){return '<img src="'+esc(src)+'" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">'}
+function artOf(p){if(p.image)return pic(p.image);var k=(CFG.kinds||[]).filter(function(x){return x.key===p.kind})[0];return k&&k.image?pic(k.image):art(p.kind)}
 /* ---------- catalog ---------- */
 function visible(){
   var q=S.q.trim().toLowerCase();
@@ -339,9 +343,11 @@ function renderGrid(){
   }).join('');
 }
 function renderChips(){
-  var all=['all'].concat(CATS);
+  var cats=(CFG.cats||[]).filter(function(c){return P.some(function(p){return p.cat===c.key})});
+  if(S.cat!=='all'&&!cats.some(function(c){return c.key===S.cat}))S.cat='all';
+  var all=[{key:'all'}].concat(cats);
   $('#chips').innerHTML=all.map(function(c){
-    return '<button type="button" class="chip" data-a="cat" data-v="'+c+'" aria-pressed="'+(S.cat===c)+'">'+(c==='all'?t('all'):t('cat')[c])+'</button>';
+    return '<button type="button" class="chip" data-a="cat" data-v="'+esc(c.key)+'" aria-pressed="'+(S.cat===c.key)+'">'+(c.key==='all'?t('all'):esc(c[S.lang]||c.ru))+'</button>';
   }).join('');
 }
 function renderSelects(){
@@ -387,7 +393,8 @@ function viewProduct(s){
   var shown=s.size?unit(p,s.size):p.price;
   var pct=p.old?Math.round((1-p.price/p.old)*100):0;
   var single=p.sizes.length===1&&p.sizes[0]==='std';
-  return head(esc(p.n[L]))+
+  var cc=(CFG.cats||[]).filter(function(x){return x.key===p.cat})[0];
+  return head(cc?esc(cc[L]||cc.ru):'')+
   '<div class="sheet-b">'+
    '<div class="big-art">'+artOf(p,c)+'</div>'+
    '<div class="title"><h3>'+esc(p.n[L])+'</h3><div class="price">'+(s.size||single?money(shown):fromTxt(p))+(p.old?'<s>'+money(p.old)+' (-'+pct+'%)</s>':'')+'</div></div>'+
@@ -410,7 +417,7 @@ function viewCart(){
       '<div style="text-align:right;align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end"><b>'+money(unit(p,l.size)*l.qty)+'</b><button type="button" class="rm" data-a="del" data-i="'+i+'">'+t('remove')+'</button></div></div>';
   }).join('');
   return head(t('cart'))+'<div class="sheet-b">'+lines+
-   '<div class="box"><div class="lbl" style="margin:0">'+t('promo')+'</div><div class="promo-row"><input class="inp" id="promo" value="'+esc(S.promoCode)+'" placeholder="USLUB10" autocomplete="off"><button type="button" class="btn ghost" style="width:auto;padding:0 16px" data-a="promo">'+t('apply')+'</button></div>'+
+   '<div class="box"><div class="lbl" style="margin:0">'+t('promo')+'</div><div class="promo-row"><input class="inp" id="promo" value="'+esc(S.promoCode)+'" placeholder="'+esc(CFG.promo_code)+'" autocomplete="off"><button type="button" class="btn ghost" style="width:auto;padding:0 16px" data-a="promo">'+t('apply')+'</button></div>'+
    (S.promoOk?'<div class="ok">'+t('promoOk')+'</div>':'')+(S.promoBad?'<div class="err">'+t('promoBad')+'</div>':'')+'</div>'+
    '<div class="box"><div class="lbl" style="margin:0">'+t('delivery')+'</div>'+
     '<button type="button" class="opt" data-a="deliv" data-v="courier" aria-pressed="'+(S.delivery==='courier')+'"><i></i><div><b>'+t('courier')+'</b><span class="meta" style="margin:0;font-weight:500">'+t('courierSub')+'</span></div><span>'+(subtotal()>=CFG.free_from?t('free'):money(CFG.courier_fee))+'</span></button>'+
@@ -456,6 +463,7 @@ function viewPay(){
   return head(t('payOpen'))+'<div class="sheet-b"><div class="box center"><div class="meta">'+t('orderNo')+' #'+o.no+'</div><div style="font-family:var(--display);font-size:22px;font-weight:700">'+money(o.total)+'</div></div><div class="demo">'+t('payNote')+'</div></div>'+
     '<div class="sheet-f"><button type="button" class="btn" data-a="payOrder" data-no="'+o.no+'">'+t('payOpen')+'</button><button type="button" class="btn ghost" data-a="openOrders">'+t('myOrders')+'</button></div>';
 }
+function sumLines(o){return (o.discount?'<div class="sum meta"><span>'+t('disc')+'</span><span>−'+money(o.discount)+'</span></div>':'')+(o.delivery==='courier'?'<div class="sum meta"><span>'+t('ship')+'</span><span>'+(o.shipping?money(o.shipping):t('free'))+'</span></div>':'')}
 function stageIdx(o){return o.status==='new'?0:o.status==='accepted'?1:o.status==='shipping'?2:o.status==='done'?3:-1}
 function stageLabel(o){var k=stageIdx(o),pk=o.delivery==='pickup';return k<0?t('stCancelled'):k===0?t('stNew'):k===1?t('stAccepted'):k===2?(pk?t('stPickup'):t('stShipping')):(pk?t('stDonePick'):t('stDone'))}
 function fmtDate(ts){return new Date(ts*1000).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}
@@ -471,7 +479,7 @@ function viewOrders(){
       '<div class="prog">'+[0,1,2,3].map(function(j){return '<i class="'+(j<=k?'on':'')+'"></i>'}).join('')+'</div>'+
       '<div class="meta">'+fmtDate(o.created)+' · '+(o.delivery==='pickup'?t('pickup'):t('courier'))+' · '+payLabel(o)+'</div>'+
       o.items.map(function(it){return '<div class="sum meta"><span>'+esc(it.n[L])+sz(it.size)+' × '+it.qty+'</span><span>'+money(it.sum)+'</span></div>'}).join('')+
-      '<div class="sum total"><span>'+t('total')+'</span><span>'+money(o.total)+'</span></div>'+
+      sumLines(o)+'<div class="sum total"><span>'+t('total')+'</span><span>'+money(o.total)+'</span></div>'+
       (o.pay_url?'<button type="button" class="btn" data-a="payOrder" data-no="'+o.no+'">'+t('payOpen')+'</button>':'')+
       '<button type="button" class="btn ghost" data-a="repeat" data-i="'+i+'">'+t('repeat')+'</button></div>';
   }).join('');
@@ -482,7 +490,7 @@ function viewDone(){
   return head(t('thanks'))+'<div class="sheet-b"><div class="center"><div class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>'+
     '<h3 style="margin:0">'+t('orderNo')+' #'+o.no+'</h3><p class="desc" style="margin:0">'+esc(o.name)+', '+t('thanksText')+'</p></div>'+
     '<div class="box">'+o.items.map(function(i){return '<div class="sum meta"><span>'+esc(i.n[S.lang])+sz(i.size)+' × '+i.qty+'</span><span>'+money(i.sum)+'</span></div>'}).join('')+
-    '<div class="sum total"><span>'+t('total')+'</span><span>'+money(o.total)+'</span></div>'+
+    sumLines(o)+'<div class="sum total"><span>'+t('total')+'</span><span>'+money(o.total)+'</span></div>'+
     '<div class="ok">'+payLabel(o)+'</div></div></div>'+
     '<div class="sheet-f"><button type="button" class="btn" data-a="openOrders">'+t('myOrders')+'</button><button type="button" class="btn ghost" data-a="close">'+t('toCatalog')+'</button></div>';
 }
@@ -577,7 +585,10 @@ function applyLang(){
   if(S.sheet)renderSheet();
 }
 setInterval(function(){if(S.sheet&&S.sheet.view==='orders')loadOrders()},15000);
-try{var tg=window.Telegram&&window.Telegram.WebApp;if(tg){tg.ready();tg.expand()}}catch(e){}
+try{var tg=window.Telegram&&window.Telegram.WebApp;if(tg){tg.ready();tg.expand();
+  if(tg.colorScheme)document.documentElement.setAttribute('data-theme',tg.colorScheme);
+  var bg=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  if(bg&&tg.setHeaderColor){tg.setHeaderColor(bg);tg.setBackgroundColor(bg)}}}catch(e){}
 function boot(){
   var inTg=!!(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData);
   Promise.all([api('/api/config'),api('/api/products')]).then(function(r){
