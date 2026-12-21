@@ -81,8 +81,10 @@ async def health():
 async def config():
     with conn() as c:
         st = core.get_settings(c)
-    return {"cats": st["cats"], "kinds": [{"key": k["key"], "image": k["image"]} for k in st["kinds"]],
-            "shop_name": core.SHOP_NAME, "promo_code": core.PROMO_CODE, "promo_percent": core.PROMO_PERCENT, "courier_fee": core.COURIER_FEE,
+        promos = core.list_promos(c, active_only=True)
+    banner = promos[0] if promos else None
+    return {"promo": banner, "cats": st["cats"], "kinds": [{"key": k["key"], "image": k["image"]} for k in st["kinds"]],
+            "shop_name": core.SHOP_NAME, "promo_code": banner["code"] if banner else "", "promo_percent": banner["percent"] if banner else 0, "courier_fee": core.COURIER_FEE,
             "free_from": core.FREE_SHIPPING_FROM, "click_enabled": core.CLICK_ENABLED}
 
 
@@ -126,14 +128,25 @@ async def create_order(body: OrderIn, bg: BackgroundTasks, user=Depends(auth)):
             raise ApiError("too_many", 429)
         items, subtotal, discount, shipping, total = core.price_cart(c, body.items, body.delivery, body.promo, user["id"])
         cur = c.execute(
-            "INSERT INTO orders(tg_id,name,phone,addr,note,delivery,pay,lang,status,paid,subtotal,discount,shipping,total,created,items)"
-            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO orders(tg_id,name,phone,addr,note,delivery,pay,lang,status,paid,subtotal,discount,shipping,total,created,items,promo)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (user["id"], body.name.strip(), body.phone.strip(), body.addr.strip(), body.note.strip(), body.delivery, body.pay, body.lang,
-             "new", 0, subtotal, discount, shipping, total, int(time.time()), json.dumps(items, ensure_ascii=False)))
+             "new", 0, subtotal, discount, shipping, total, int(time.time()), json.dumps(items, ensure_ascii=False),
+             body.promo.strip().upper() if discount else ""))
         row = c.execute("SELECT * FROM orders WHERE id=?", (cur.lastrowid,)).fetchone()
     o = order_dict(row)
     bg.add_task(core.notify_admins, core.admin_order_text(o))
     return o
+
+
+class PromoIn(BaseModel):
+    code: str = Field(max_length=30)
+
+
+@app.post("/api/promo/check")
+async def promo_check(body: PromoIn, user=Depends(auth)):
+    with conn() as c:
+        return {"code": body.code.strip().upper(), "percent": core.check_promo(c, body.code, user["id"])}
 
 
 @app.get("/api/orders/mine")
@@ -218,11 +231,12 @@ async def admin_meta(_=Depends(admin)):
         st = core.get_settings(c)
         used_cats = {r[0] for r in c.execute("SELECT DISTINCT cat FROM products")}
         used_kinds = {r[0] for r in c.execute("SELECT DISTINCT kind FROM products")}
+        promos = core.list_promos(c)
     for x in st["cats"]:
         x["used"] = x["key"] in used_cats
     for x in st["kinds"]:
         x["used"] = x["key"] in used_kinds
-    return dict(st, shop_name=core.SHOP_NAME, statuses=core.STATUSES)
+    return dict(st, promos=promos, shop_name=core.SHOP_NAME, statuses=core.STATUSES)
 
 
 class NameIn(BaseModel):
@@ -292,6 +306,61 @@ async def admin_kind_icon(key: str, file: UploadFile = File(...), _=Depends(admi
                 k["image"] = path
         core.set_setting(c, "custom_kinds", [{x: k[x] for x in ("key", "uz", "ru", "image")} for k in custom])
     return {"image": path}
+
+
+class PromoItem(BaseModel):
+    code: str = Field(max_length=20)
+    percent: int = Field(ge=1, le=90)
+    first_only: bool = True
+    active: bool = True
+
+
+@app.put("/api/admin/settings/promos")
+async def admin_set_promos(body: list[PromoItem], _=Depends(admin)):
+    if len(body) > 50:
+        raise ApiError("too_many_items")
+    seen = set()
+    for p in body:
+        p.code = p.code.strip().upper()
+        if not (3 <= len(p.code) <= 20) or not all(ch.isalnum() and ch.isascii() for ch in p.code):
+            raise ApiError("bad_promo")
+        if p.code in seen:
+            raise ApiError("duplicate")
+        seen.add(p.code)
+    with conn() as c:
+        c.execute("DELETE FROM promos")
+        for i, p in enumerate(body):
+            c.execute("INSERT INTO promos(code, percent, first_only, active, pos) VALUES(?,?,?,?,?)",
+                      (p.code, p.percent, int(p.first_only), int(p.active), i))
+    return {"ok": True}
+
+
+def _forget_orders(c, where, args):
+    c.execute(f"INSERT OR IGNORE INTO seen_customers(tg_id) SELECT tg_id FROM orders WHERE {where} AND status!='cancelled'", args)
+    return c.execute(f"DELETE FROM orders WHERE {where}", args).rowcount
+
+
+@app.delete("/api/admin/orders/{no}")
+async def admin_delete_order(no: int, _=Depends(admin)):
+    with conn() as c:
+        r = c.execute("SELECT status FROM orders WHERE id=?", (no - 10000,)).fetchone()
+        if not r:
+            raise HTTPException(404, "not_found")
+        if r["status"] not in ("done", "cancelled"):
+            raise ApiError("order_active")
+        _forget_orders(c, "id=?", (no - 10000,))
+    return {"ok": True}
+
+
+class CleanupIn(BaseModel):
+    status: Literal["done", "cancelled"]
+
+
+@app.post("/api/admin/orders/cleanup")
+async def admin_cleanup_orders(body: CleanupIn, _=Depends(admin)):
+    with conn() as c:
+        n = _forget_orders(c, "status=?", (body.status,))
+    return {"deleted": n}
 
 
 class SizesIn(BaseModel):

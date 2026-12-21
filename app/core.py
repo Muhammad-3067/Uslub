@@ -105,6 +105,15 @@ def init_db():
         if "extra" not in cols:
             c.execute("ALTER TABLE products ADD COLUMN extra TEXT DEFAULT '{}'")
         c.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT)")
+        c.execute("CREATE TABLE IF NOT EXISTS promos(code TEXT PRIMARY KEY, percent INTEGER, first_only INTEGER DEFAULT 1, active INTEGER DEFAULT 1, pos INTEGER DEFAULT 0)")
+        c.execute("CREATE TABLE IF NOT EXISTS seen_customers(tg_id INTEGER PRIMARY KEY)")
+        ocols = {r[1] for r in c.execute("PRAGMA table_info(orders)")}
+        if "promo" not in ocols:
+            c.execute("ALTER TABLE orders ADD COLUMN promo TEXT DEFAULT ''")
+        if not c.execute("SELECT value FROM settings WHERE key='promos_seeded'").fetchone():
+            if PROMO_CODE and PROMO_PERCENT > 0:
+                c.execute("INSERT OR IGNORE INTO promos(code, percent, first_only, active, pos) VALUES(?,?,1,1,0)", (PROMO_CODE, PROMO_PERCENT))
+            c.execute("INSERT INTO settings(key, value) VALUES('promos_seeded', '1')")
         c.execute(f"DELETE FROM products WHERE cat IN ({','.join('?' * len(LEGACY_CATS))})", LEGACY_CATS)
         if c.execute("SELECT COUNT(*) FROM products").fetchone()[0] == 0:
             for p in SEED:
@@ -173,7 +182,7 @@ def order_dict(r):
         "no": order_no(r["id"]), "status": r["status"], "paid": bool(r["paid"]), "pay": r["pay"], "delivery": r["delivery"],
         "subtotal": r["subtotal"], "discount": r["discount"], "shipping": r["shipping"], "total": r["total"],
         "created": r["created"], "name": r["name"], "phone": r["phone"], "addr": r["addr"], "note": r["note"],
-        "items": json.loads(r["items"]), "pay_url": click_pay_url(r) if unpaid_click else "",
+        "items": json.loads(r["items"]), "promo": (r["promo"] if "promo" in r.keys() else "") or "", "pay_url": click_pay_url(r) if unpaid_click else "",
     }
 
 
@@ -252,6 +261,25 @@ async def notify_customer(o, tg_id, lang, key):
         await tg("sendMessage", chat_id=tg_id, text=texts[key].format(no=o["no"]))
 
 
+# ---------- promo codes ----------
+def list_promos(c, active_only=False):
+    q = "SELECT * FROM promos" + (" WHERE active=1" if active_only else "") + " ORDER BY pos, code"
+    return [{"code": r["code"], "percent": r["percent"], "first_only": bool(r["first_only"]), "active": bool(r["active"])}
+            for r in c.execute(q)]
+
+
+def check_promo(c, code, tg_id):
+    r = c.execute("SELECT * FROM promos WHERE code=? AND active=1", ((code or "").strip().upper(),)).fetchone()
+    if not r:
+        raise ApiError("promo_bad")
+    if r["first_only"]:
+        had = c.execute("SELECT 1 FROM orders WHERE tg_id=? AND status!='cancelled' LIMIT 1", (tg_id,)).fetchone()
+        seen = c.execute("SELECT 1 FROM seen_customers WHERE tg_id=?", (tg_id,)).fetchone()
+        if had or seen:
+            raise ApiError("promo_used")
+    return r["percent"]
+
+
 # ---------- pricing (the server is the only source of truth) ----------
 def price_cart(c, items, delivery, promo, tg_id):
     if not items or len(items) > 30:
@@ -272,12 +300,7 @@ def price_cart(c, items, delivery, promo, tg_id):
     discount = 0
     promo = (promo or "").strip().upper()
     if promo:
-        if promo != PROMO_CODE:
-            raise ApiError("promo_bad")
-        used = c.execute("SELECT COUNT(*) FROM orders WHERE tg_id=? AND status!='cancelled'", (tg_id,)).fetchone()[0]
-        if used:
-            raise ApiError("promo_used")
-        discount = round(subtotal * PROMO_PERCENT / 100)
+        discount = round(subtotal * check_promo(c, promo, tg_id) / 100)
     shipping = 0 if delivery == "pickup" or subtotal >= FREE_SHIPPING_FROM else COURIER_FEE
     return out, subtotal, discount, shipping, subtotal - discount + shipping
 

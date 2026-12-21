@@ -51,6 +51,20 @@ a{color:var(--accent);font-weight:700}
 .msg{padding:40px 14px;text-align:center}
 .chk{display:flex;align-items:center;gap:10px;font-weight:600;margin-top:12px;font-size:14px}
 .chk input{width:20px;height:20px;margin:0}
+.bar{position:fixed;left:0;right:0;top:0;height:4px;z-index:60;background:rgba(138,90,28,.18);overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;left:0;background:#e0b04f;transition:width .2s}
+.bar.ind i{width:35%!important;animation:ind 1s ease-in-out infinite}
+@keyframes ind{0%{left:-35%}100%{left:100%}}
+.busy{position:fixed;inset:0;z-index:55;background:rgba(42,29,20,.35);display:grid;place-items:center}
+.busy div{background:var(--card);border-radius:14px;padding:18px 22px;min-width:220px;text-align:center;font-weight:700}
+.busy .track{height:8px;border-radius:99px;background:var(--chip);margin-top:12px;overflow:hidden;position:relative}
+.busy .track i{position:absolute;top:0;bottom:0;left:0;background:var(--accent);border-radius:99px;transition:width .2s}
+.busy .track.ind i{width:40%!important;animation:ind 1s ease-in-out infinite}
+.pr{display:grid;grid-template-columns:1fr 76px auto;gap:6px;align-items:center}
+.pr+.pr{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.pr .chk{grid-column:1/-1;margin-top:2px}
+.pr .x{height:42px}
+.b.danger{background:#f6e0dc;color:var(--bad)}
 .filters{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px}
 </style>
 </head>
@@ -70,14 +84,24 @@ var ST={new:'Новый',accepted:'Готовится',shipping:'В пути',do
 var ERR={name_required:'Введите название хотя бы на одном языке',bad_product:'Выберите категорию и иллюстрацию',need_size:'Выберите хотя бы один объём',
   bad_image:'Нужен файл jpg, png или webp',image_too_big:'Фото больше 5 МБ',cat_in_use:'В этой категории есть товары. Сначала перенесите их в другую категорию.',
   kind_in_use:'Эту иллюстрацию используют товары. Сначала выберите им другую.',builtin_kind:'Встроенную иллюстрацию удалить нельзя',bad_size:'Объём: от 1 до 12 символов',
-  too_many_items:'Слишком много пунктов',duplicate:'Повтор в списке',need_one:'Нужна хотя бы одна категория',forbidden:'Нет прав администратора',bad_auth:'Откройте админку из Telegram'};
+  too_many_items:'Слишком много пунктов',bad_promo:'Промокод: от 3 до 20 латинских букв и цифр, без пробелов',order_active:'Удалить можно только выполненный или отменённый заказ',network:'Нет связи с сервером',duplicate:'Повтор в списке',need_one:'Нужна хотя бы одна категория',forbidden:'Нет прав администратора',bad_auth:'Откройте админку из Telegram'};
 function $(s){return document.querySelector(s)}
 function $$(s){return Array.prototype.slice.call(document.querySelectorAll(s))}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function money(n){return new Intl.NumberFormat('ru-RU').format(n)+' сум'}
 function api(p,o){o=o||{};var h={'X-Init-Data':INIT};var body=o.body;if(body&&!(body instanceof FormData)){h['Content-Type']='application/json';body=JSON.stringify(body)}
   return fetch(p,{method:o.method||'GET',headers:h,body:body}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.detail||('HTTP '+r.status));return j})})}
-function toast(m){var d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(function(){d.remove()},3200)}
+function toast(m){var oldT=document.querySelectorAll('.toast');for(var i=0;i<oldT.length;i++)oldT[i].remove();var d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(function(){d.remove()},3200)}
+function busy(text,pct){var o=$('#busy');if(text===false){if(o)o.remove();return}
+  if(!o){o=document.createElement('div');o.id='busy';o.className='busy';o.innerHTML='<div><span></span><div class="track"><i></i></div></div>';document.body.appendChild(o)}
+  o.querySelector('span').textContent=text;var tr=o.querySelector('.track');tr.classList.toggle('ind',pct==null);if(pct!=null)tr.querySelector('i').style.width=pct+'%'}
+function withBusy(text,promise){busy(text);return promise.then(function(r){busy(false);return r},function(e){busy(false);throw e})}
+function upload(url,file){return new Promise(function(res,rej){var fd=new FormData();fd.append('file',file);var x=new XMLHttpRequest();x.open('POST',url);x.setRequestHeader('X-Init-Data',INIT);
+  busy('Загрузка фото… 0%',0);
+  x.upload.onprogress=function(ev){if(ev.lengthComputable){var p=Math.round(ev.loaded/ev.total*100);busy(p<100?'Загрузка фото… '+p+'%':'Обработка…',p)}};
+  x.onload=function(){busy(false);var j={};try{j=JSON.parse(x.responseText)}catch(e){}if(x.status>=200&&x.status<300)res(j);else rej(new Error(j.detail||('HTTP '+x.status)))};
+  x.onerror=function(){busy(false);rej(new Error('network'))};x.send(fd)})}
+function ask(text,cb){if(W&&W.showConfirm&&W.isVersionAtLeast&&W.isVersionAtLeast('6.2')){W.showConfirm(text,function(ok){if(ok)cb()})}else if(confirm(text))cb()}
 function fail(e){toast(ERR[e.message]||('Ошибка: '+e.message))}
 function catName(k){var c=META.cats.filter(function(x){return x.key===k})[0];return c?c.ru:k}
 function stLabel(o,k){return k==='shipping'&&o.delivery==='pickup'?'Готов к выдаче':ST[k]}
@@ -94,6 +118,7 @@ function renderOrders(){
   var list=orders.filter(function(o){return ofilter==='all'||(ofilter==='active'?(o.status!=='done'&&o.status!=='cancelled'):o.status===ofilter)});
   var f=[['active','Активные'],['all','Все'],['done','Выполненные'],['cancelled','Отменённые']];
   var h='<div class="filters">'+f.map(function(x){return '<span class="chip'+(ofilter===x[0]?' on':'')+'" data-of="'+x[0]+'">'+x[1]+'</span>'}).join('')+'</div>';
+  if((ofilter==='done'||ofilter==='cancelled')&&list.length)h+='<button class="b danger full" id="cleanup" style="margin-bottom:10px">Удалить все '+(ofilter==='done'?'выполненные':'отменённые')+' ('+list.length+')</button>';
   if(!list.length)h+='<div class="msg muted">Заказов нет</div>';
   h+=list.map(function(o){
     var d=new Date(o.created*1000).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -104,9 +129,15 @@ function renderOrders(){
     '<div class="items">'+o.items.map(function(i){return '<div><span>'+esc(i.n.ru)+(i.size&&i.size!=='std'?', '+esc(i.size):'')+' × '+i.qty+'</span><span>'+money(i.sum)+'</span></div>'}).join('')+
     (o.discount?'<div class="muted"><span>Скидка</span><span>−'+money(o.discount)+'</span></div>':'')+
     (o.delivery==='courier'?'<div class="muted"><span>Доставка</span><span>'+(o.shipping?money(o.shipping):'бесплатно')+'</span></div>':'')+'</div>'+
-    '<div class="row"><b>Итого: '+money(o.total)+'</b><select data-no="'+o.no+'" style="width:auto;max-width:55%">'+Object.keys(ST).map(function(k){return '<option value="'+k+'"'+(k===o.status?' selected':'')+'>'+stLabel(o,k)+'</option>'}).join('')+'</select></div></div>'
+    (o.promo?'<div class="muted">Промокод: '+esc(o.promo)+'</div>':'')+
+    '<div class="row"><b>Итого: '+money(o.total)+'</b><select data-no="'+o.no+'" style="width:auto;max-width:55%">'+Object.keys(ST).map(function(k){return '<option value="'+k+'"'+(k===o.status?' selected':'')+'>'+stLabel(o,k)+'</option>'}).join('')+'</select></div>'+
+    (o.status==='done'||o.status==='cancelled'?'<button class="b danger sm" data-delo="'+o.no+'" style="margin-top:10px">Удалить заказ</button>':'')+'</div>'
   }).join('');
   $('#app').innerHTML=h;
+  $$('[data-delo]').forEach(function(b){b.onclick=function(){var no=+b.dataset.delo;ask('Удалить заказ #'+no+'? Это нельзя отменить.',function(){
+    withBusy('Удаление…',api('/api/admin/orders/'+no,{method:'DELETE'})).then(function(){orders=orders.filter(function(x){return x.no!==no});renderOrders();toast('Заказ удалён')}).catch(fail)})}});
+  if($('#cleanup'))$('#cleanup').onclick=function(){var st=ofilter;ask('Удалить все '+(st==='done'?'выполненные':'отменённые')+' заказы? Это нельзя отменить.',function(){
+    withBusy('Удаление…',api('/api/admin/orders/cleanup',{method:'POST',body:{status:st}})).then(function(r){orders=orders.filter(function(x){return x.status!==st});renderOrders();toast('Удалено заказов: '+r.deleted)}).catch(fail)})};
   $$('[data-of]').forEach(function(c){c.onclick=function(){ofilter=c.dataset.of;renderOrders()}});
   $$('select[data-no]').forEach(function(s){s.onchange=function(){
     api('/api/admin/orders/'+s.dataset.no+'/status',{method:'POST',body:{status:s.value}}).then(function(o){
@@ -159,9 +190,9 @@ function renderForm(){
     renderForm()}});
   $('#cancel').onclick=function(){edit=null;render()};
   $('#save').onclick=save;
-  if($('#rmimg'))$('#rmimg').onclick=function(){collect();api('/api/admin/products/'+e.id+'/image',{method:'DELETE'}).then(function(){e.image='';refreshProds();renderForm()}).catch(fail)};
-  if($('#file'))$('#file').onchange=function(){var f=this.files[0];if(!f)return;collect();var fd=new FormData();fd.append('file',f);
-    api('/api/admin/products/'+e.id+'/image',{method:'POST',body:fd}).then(function(r){e.image=r.image;refreshProds();renderForm();toast('Фото загружено')}).catch(fail)};
+  if($('#rmimg'))$('#rmimg').onclick=function(){collect();withBusy('Удаление фото…',api('/api/admin/products/'+e.id+'/image',{method:'DELETE'})).then(function(){e.image='';refreshProds();renderForm()}).catch(fail)};
+  if($('#file'))$('#file').onchange=function(){var f=this.files[0];if(!f)return;collect();
+    upload('/api/admin/products/'+e.id+'/image',f).then(function(r){e.image=r.image;refreshProds();renderForm();toast('Фото загружено')}).catch(fail)};
 }
 function refreshProds(){return api('/api/admin/products').then(function(r){prods=r})}
 function collect(){var e=edit;if(!$('#nr'))return;e.n.ru=$('#nr').value;e.n.uz=$('#nu').value;e.d.ru=$('#dr').value;e.d.uz=$('#du').value;e.m.ru=$('#mr').value;e.m.uz=$('#mu').value;
@@ -173,18 +204,25 @@ function save(){
   var extra={};e.sizes.slice(1).forEach(function(z){extra[z]=e.extra[z]||0});
   var body={cat:e.cat,kind:e.kind,n:e.n,d:e.d,m:e.m,price:e.price,old:e.old,colors:['std'],sizes:e.sizes,out:e.out,extra:extra,hot:e.hot,active:e.active};
   $('#save').disabled=true;
-  api(e.id?'/api/admin/products/'+e.id:'/api/admin/products',{method:e.id?'PUT':'POST',body:body}).then(function(p){
+  withBusy('Сохранение…',api(e.id?'/api/admin/products/'+e.id:'/api/admin/products',{method:e.id?'PUT':'POST',body:body})).then(function(p){
     return refreshProds().then(function(){if(!e.id){edit=p;edit.extra=edit.extra||{};renderForm();toast('Сохранено. Теперь можно добавить фото.')}else{edit=null;render();toast('Сохранено')}})
   }).catch(function(x){$('#save').disabled=false;fail(x)})
 }
 /* ---------- settings: categories, illustrations, volumes ---------- */
 function renderSettings(){
-  if(!draft)draft={cats:JSON.parse(JSON.stringify(META.cats)),kinds:JSON.parse(JSON.stringify(META.kinds)),sizes:META.sizes.slice()};
+  if(!draft)draft={promos:JSON.parse(JSON.stringify(META.promos||[])),cats:JSON.parse(JSON.stringify(META.cats)),kinds:JSON.parse(JSON.stringify(META.kinds)),sizes:META.sizes.slice()};
   var D=draft;
   var nameRow=function(list,x,i,canDel,extra){return '<div class="ed"><div class="pair"><input data-l="'+list+'" data-i="'+i+'" data-f="ru" value="'+esc(x.ru)+'" placeholder="По-русски" maxlength="40">'+
     '<input data-l="'+list+'" data-i="'+i+'" data-f="uz" value="'+esc(x.uz)+'" placeholder="Oʻzbekcha" maxlength="40"></div>'+
     '<button class="x" data-del="'+list+'" data-i="'+i+'"'+(canDel?'':' disabled')+' aria-label="Удалить">×</button>'+(extra||'')+'</div>'};
   $('#app').innerHTML=
+  '<div class="card"><h2>Промокоды</h2><div class="muted" style="margin-bottom:10px">Первый активный промокод показывается на баннере в магазине. Латинские буквы и цифры, например KOFE15.</div>'+
+    (D.promos.length?D.promos.map(function(x,i){return '<div class="pr"><input data-pc="'+i+'" value="'+esc(x.code)+'" placeholder="KOFE15" maxlength="20" autocapitalize="characters">'+
+      '<input data-pp="'+i+'" type="number" inputmode="numeric" min="1" max="90" value="'+(x.percent||'')+'" placeholder="%">'+
+      '<button class="x" data-del="promos" data-i="'+i+'" aria-label="Удалить">×</button>'+
+      '<label class="chk"><input type="checkbox" data-pf="'+i+'"'+(x.first_only?' checked':'')+'> Только на первый заказ</label>'+
+      '<label class="chk"><input type="checkbox" data-pa="'+i+'"'+(x.active?' checked':'')+'> Действует</label></div>'}).join(''):'<div class="muted">Промокодов нет, баннер скрыт.</div>')+
+    '<div class="row" style="margin-top:12px"><button class="b g sm" data-add="promos">+ Промокод</button><button class="b sm" data-save="promos">Сохранить</button></div></div>'+
   '<div class="card"><h2>Категории меню</h2><div class="muted" style="margin-bottom:10px">Кнопки над меню. Категорию с товарами удалить нельзя.</div>'+
     D.cats.map(function(c,i){return nameRow('cats',c,i,!c.used)}).join('')+
     '<div class="row" style="margin-top:8px"><button class="b g sm" data-add="cats">+ Категория</button><button class="b sm" data-save="cats">Сохранить</button></div></div>'+
@@ -198,17 +236,22 @@ function renderSettings(){
     '<div class="row" style="margin-top:8px"><button class="b g sm" data-add="sizes">+ Объём</button><button class="b sm" data-save="sizes">Сохранить</button></div></div>';
   $$('[data-l]').forEach(function(inp){inp.oninput=function(){D[inp.dataset.l][+inp.dataset.i][inp.dataset.f]=inp.value}});
   $$('[data-sz]').forEach(function(inp){inp.oninput=function(){D.sizes[+inp.dataset.sz]=inp.value}});
+  $$('[data-pc]').forEach(function(inp){inp.oninput=function(){var v=inp.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(v!==inp.value)inp.value=v;D.promos[+inp.dataset.pc].code=v}});
+  $$('[data-pp]').forEach(function(inp){inp.oninput=function(){D.promos[+inp.dataset.pp].percent=+inp.value||0}});
+  $$('[data-pf]').forEach(function(inp){inp.onchange=function(){D.promos[+inp.dataset.pf].first_only=inp.checked}});
+  $$('[data-pa]').forEach(function(inp){inp.onchange=function(){D.promos[+inp.dataset.pa].active=inp.checked}});
   $$('[data-del]').forEach(function(b){b.onclick=function(){D[b.dataset.del].splice(+b.dataset.i,1);renderSettings()}});
-  $$('[data-add]').forEach(function(b){b.onclick=function(){var l=b.dataset.add;D[l].push(l==='sizes'?'':{key:'',uz:'',ru:''});renderSettings();
-    var ins=$$(l==='sizes'?'[data-sz]':'[data-l="'+l+'"][data-f="ru"]');if(ins.length)ins[ins.length-1].focus()}});
+  $$('[data-add]').forEach(function(b){b.onclick=function(){var l=b.dataset.add;D[l].push(l==='sizes'?'':l==='promos'?{code:'',percent:10,first_only:false,active:true}:{key:'',uz:'',ru:''});renderSettings();
+    var ins=$$(l==='sizes'?'[data-sz]':l==='promos'?'[data-pc]':'[data-l="'+l+'"][data-f="ru"]');if(ins.length)ins[ins.length-1].focus()}});
   $$('[data-save]').forEach(function(b){b.onclick=function(){
     var l=b.dataset.save,url='/api/admin/settings/'+l,body;
     if(l==='sizes')body={sizes:D.sizes.map(function(s){return s.trim()}).filter(Boolean)};
+    else if(l==='promos'){body=D.promos.filter(function(x){return x.code});if(body.some(function(x){return !(x.percent>=1&&x.percent<=90)})){toast('Скидка: от 1 до 90%');return}}
     else body=D[l].filter(function(x){return (x.uz||'').trim()||(x.ru||'').trim()}).map(function(x){return{key:x.key||'',uz:x.uz||'',ru:x.ru||''}});
     b.disabled=true;
-    api(url,{method:'PUT',body:body}).then(function(){return loadAll()}).then(function(){draft=null;renderSettings();toast('Сохранено')}).catch(function(e){b.disabled=false;fail(e)})}});
-  $$('[data-icon]').forEach(function(inp){inp.onchange=function(){var f=inp.files[0];if(!f)return;var fd=new FormData();fd.append('file',f);
-    api('/api/admin/kinds/'+encodeURIComponent(inp.dataset.icon)+'/icon',{method:'POST',body:fd}).then(function(){return loadAll()}).then(function(){draft=null;renderSettings();toast('Значок загружен')}).catch(fail)}});
+    withBusy('Сохранение…',api(url,{method:'PUT',body:body}).then(function(){return loadAll()})).then(function(){draft=null;renderSettings();toast('Сохранено')}).catch(function(e){b.disabled=false;fail(e)})}});
+  $$('[data-icon]').forEach(function(inp){inp.onchange=function(){var f=inp.files[0];if(!f)return;
+    upload('/api/admin/kinds/'+encodeURIComponent(inp.dataset.icon)+'/icon',f).then(function(){return loadAll()}).then(function(){draft=null;renderSettings();toast('Значок загружен')}).catch(fail)}});
 }
 $$('.tab').forEach(function(b){b.onclick=function(){tab=b.dataset.tab;edit=null;draft=null;render();scrollTo(0,0)}});
 if(!INIT){$('#app').innerHTML='<div class="msg">Откройте админку из Telegram: отправьте боту команду /admin.</div>'}
