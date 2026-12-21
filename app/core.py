@@ -86,6 +86,12 @@ def init_db():
             CREATE INDEX IF NOT EXISTS orders_tg ON orders(tg_id);
             """
         )
+        # migrate databases created by older versions
+        cols = {r[1] for r in c.execute("PRAGMA table_info(products)")}
+        if "extra" not in cols:
+            c.execute("ALTER TABLE products ADD COLUMN extra TEXT DEFAULT '{}'")
+        marks = ",".join("?" * len(CATS))
+        c.execute(f"DELETE FROM products WHERE cat NOT IN ({marks})", tuple(CATS))
         if c.execute("SELECT COUNT(*) FROM products").fetchone()[0] == 0:
             for p in SEED:
                 put_product(c, None, p)
@@ -113,7 +119,7 @@ def product_dict(r):
         "id": r["id"], "cat": r["cat"], "kind": r["kind"], "n": json.loads(r["name"]), "d": json.loads(r["descr"]),
         "m": json.loads(r["mat"]), "price": r["price"], "old": r["old"], "colors": json.loads(r["colors"]),
         "sizes": json.loads(r["sizes"]), "out": json.loads(r["out"]), "hot": r["hot"], "active": r["active"],
-        "image": r["image"] or "", "extra": json.loads(r["extra"] or "{}"),
+        "image": r["image"] or "", "extra": json.loads((r["extra"] if "extra" in r.keys() else "") or "{}"),
     }
 
 

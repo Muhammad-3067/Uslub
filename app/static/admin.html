@@ -46,6 +46,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function money(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' сум'}
 function api(p,o){o=o||{};var h={'X-Init-Data':INIT};if(o.body&&!(o.body instanceof FormData)){h['Content-Type']='application/json';o.body=JSON.stringify(o.body)}
   return fetch(p,{method:o.method||'GET',headers:h,body:o.body}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.detail||r.status);return j})})}
+var ERR={name_required:'Введите название хотя бы на одном языке',bad_product:'Проверьте категорию и размеры',bad_image:'Нужен файл jpg, png или webp',image_too_big:'Фото больше 5 МБ'};
 function say(m){alert(m)}
 function load(){
   var a=api('/api/admin/orders'),b=api('/api/admin/products');
@@ -111,7 +112,7 @@ function save(){
   var body={cat:e.cat,kind:e.kind,n:e.n,d:e.d,m:e.m,price:e.price,old:e.old,colors:e.colors,sizes:e.sizes,out:e.out,extra:e.extra,hot:e.hot,active:e.active};
   api(e.id?'/api/admin/products/'+e.id:'/api/admin/products',{method:e.id?'PUT':'POST',body:body}).then(function(p){
     if(!e.id){edit=p;return load().then(function(){render();say('Сохранено. Теперь можно добавить фото.')})}
-    edit=null;return load()}).catch(function(x){say('Ошибка: '+x.message)})
+    edit=null;return load()}).catch(function(x){say(ERR[x.message]||('Ошибка: '+x.message))})
 }
 $('#tOrders').onclick=function(){tab='orders';edit=null;render()};
 $('#tProd').onclick=function(){tab='prod';render()};

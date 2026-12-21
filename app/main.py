@@ -265,8 +265,10 @@ def check_product(p: ProductIn):
         v = getattr(p, k)
         if not isinstance(v.get("uz", ""), str) or not isinstance(v.get("ru", ""), str):
             raise ApiError("bad_product")
-    if not (p.n.get("uz") or "").strip() or not (p.n.get("ru") or "").strip():
+    nu, nr = (p.n.get("uz") or "").strip(), (p.n.get("ru") or "").strip()
+    if not nu and not nr:
         raise ApiError("name_required")
+    p.n = {"uz": nu or nr, "ru": nr or nu}
     return {"cat": p.cat, "kind": p.kind, "n": {k: str(p.n.get(k, ""))[:100] for k in ("uz", "ru")},
             "d": {k: str(p.d.get(k, ""))[:400] for k in ("uz", "ru")}, "m": {k: str(p.m.get(k, ""))[:150] for k in ("uz", "ru")},
             "price": p.price, "old": p.old, "colors": p.colors, "sizes": [s[:10] for s in p.sizes][:12],
