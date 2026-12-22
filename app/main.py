@@ -26,7 +26,7 @@ async def lifespan(app):
     core.init_db()
     if core.BOT_TOKEN and core.BASE_URL and not core.TG_DISABLED:
         await core.tg("setWebhook", url=f"{core.BASE_URL}/api/tg/webhook/{core.WEBHOOK_SECRET}",
-                      secret_token=core.WEBHOOK_SECRET, allowed_updates=["message"])
+                      secret_token=core.WEBHOOK_SECRET, allowed_updates=["message", "my_chat_member"])
         await core.tg("setChatMenuButton", menu_button={"type": "web_app", "text": core.SHOP_NAME[:16], "web_app": {"url": core.BASE_URL}})
         await core.tg("setMyCommands", commands=[{"command": "start", "description": "Открыть магазин / Doʻkonni ochish"},
                                                   {"command": "id", "description": "Мой Telegram ID"}])
@@ -43,10 +43,24 @@ async def api_error(_, e: ApiError):
 
 
 # ---------- auth ----------
+_last_track = {}
+
+
 def auth(x_init_data: str = Header(default="")):
     user = core.check_init_data(x_init_data)
     if not user:
         raise HTTPException(401, "bad_auth")
+    now = time.time()
+    if now - _last_track.get(user["id"], 0) > 300:  # remember Mini App visitors, at most every 5 minutes
+        _last_track[user["id"]] = now
+        with conn() as c:
+            core.track_user(c, user, "app")
+    return user
+
+
+def owner(user=Depends(auth)):
+    if user["id"] not in core.OWNER_IDS:
+        raise HTTPException(403, "forbidden")
     return user
 
 
@@ -64,6 +78,11 @@ def page(name):
 @app.get("/", include_in_schema=False)
 async def index():
     return page("index.html")
+
+
+@app.get("/owner", include_in_schema=False)
+async def owner_page():
+    return page("owner.html")
 
 
 @app.get("/admin", include_in_schema=False)
@@ -135,6 +154,7 @@ async def create_order(body: OrderIn, bg: BackgroundTasks, user=Depends(auth)):
              "new", 0, subtotal, discount, shipping, total, int(time.time()), json.dumps(items, ensure_ascii=False),
              body.promo.strip().upper() if discount else ""))
         row = c.execute("SELECT * FROM orders WHERE id=?", (cur.lastrowid,)).fetchone()
+        core.track_user(c, user, "app", body.phone.strip(), "order")
     o = order_dict(row)
     bg.add_task(core.notify_admins, core.admin_order_text(o))
     return o
@@ -229,7 +249,7 @@ async def click_complete(request: Request):
 
 # ---------- admin API ----------
 @app.get("/api/admin/meta")
-async def admin_meta(_=Depends(admin)):
+async def admin_meta(me=Depends(admin)):
     with conn() as c:
         st = core.get_settings(c)
         used_cats = {r[0] for r in c.execute("SELECT DISTINCT cat FROM products")}
@@ -240,7 +260,7 @@ async def admin_meta(_=Depends(admin)):
         x["used"] = x["key"] in used_cats
     for x in st["kinds"]:
         x["used"] = x["key"] in used_kinds
-    return dict(st, promos=promos, delivery=dv, shop_name=core.SHOP_NAME, statuses=core.STATUSES)
+    return dict(st, promos=promos, delivery=dv, is_owner=me["id"] in core.OWNER_IDS, shop_name=core.SHOP_NAME, statuses=core.STATUSES)
 
 
 class NameIn(BaseModel):
@@ -535,6 +555,30 @@ async def admin_image_remove(pid: int, _=Depends(admin)):
     return {"ok": True}
 
 
+# ---------- owner: bot users ----------
+@app.get("/api/owner/users")
+async def owner_users(_=Depends(owner)):
+    now = int(time.time())
+    day = now - 86400
+    with conn() as c:
+        rows = c.execute("""SELECT u.*, COUNT(o.id) AS orders, COALESCE(SUM(CASE WHEN o.status!='cancelled' THEN o.total END), 0) AS spent
+            FROM users u LEFT JOIN orders o ON o.tg_id=u.tg_id GROUP BY u.tg_id ORDER BY u.last_seen DESC LIMIT 5000""").fetchall()
+    users = [{"id": r["tg_id"], "username": r["username"], "first_name": r["first_name"], "last_name": r["last_name"],
+              "lang": r["lang"], "premium": bool(r["premium"]), "phone": r["phone"], "phone_src": r["phone_src"],
+              "first_seen": r["first_seen"], "last_seen": r["last_seen"], "started": bool(r["started"]),
+              "opened_app": bool(r["opened_app"]), "blocked": bool(r["blocked"]), "orders": r["orders"], "spent": r["spent"]} for r in rows]
+    stats = {
+        "total": len(users),
+        "active_day": sum(1 for u in users if (u["last_seen"] or 0) >= day),
+        "active_week": sum(1 for u in users if (u["last_seen"] or 0) >= now - 7 * 86400),
+        "new_week": sum(1 for u in users if (u["first_seen"] or 0) >= now - 7 * 86400),
+        "with_phone": sum(1 for u in users if u["phone"]),
+        "buyers": sum(1 for u in users if u["orders"]),
+        "blocked": sum(1 for u in users if u["blocked"]),
+    }
+    return {"stats": stats, "users": users}
+
+
 # ---------- Telegram bot webhook ----------
 WELCOME = {
     "uz": ("{n}. Menyuni ochib, ichimlik va shirinliklarga buyurtma bering.", "Menyuni ochish"),
@@ -542,14 +586,45 @@ WELCOME = {
 }
 
 
+PHONE_ASK = {
+    "uz": ("Buyurtma holati haqida bogʻlanishimiz uchun telefon raqamingizni yuborishingiz mumkin (ixtiyoriy).", "📱 Raqamni yuborish", "Rahmat, raqamingiz saqlandi."),
+    "ru": ("Чтобы мы могли связаться с вами по заказу, можете отправить свой номер телефона (по желанию).", "📱 Отправить номер", "Спасибо, номер сохранён."),
+}
+
+
 async def handle_update(u):
+    cm = u.get("my_chat_member")
+    if cm:  # the user blocked or unblocked the bot
+        who = cm.get("from") or {}
+        st = ((cm.get("new_chat_member") or {}).get("status")) or ""
+        if who.get("id") and (cm.get("chat") or {}).get("type") == "private":
+            with conn() as c:
+                core.track_user(c, who)
+                c.execute("UPDATE users SET blocked=? WHERE tg_id=?", (1 if st == "kicked" else 0, who["id"]))
+        return
     m = u.get("message") or {}
     chat = (m.get("chat") or {}).get("id")
     frm = m.get("from") or {}
-    if not chat or not frm:
+    if not chat or not frm or frm.get("is_bot"):
         return
     text = (m.get("text") or "").strip()
     lang = "ru" if (frm.get("language_code") or "").startswith("ru") else "uz"
+    contact = m.get("contact")
+    with conn() as c:
+        if contact and contact.get("user_id") == frm.get("id"):
+            num = contact.get("phone_number") or ""
+            core.track_user(c, frm, "bot", ("+" + num) if num and not num.startswith("+") else num, "telegram")
+        else:
+            core.track_user(c, frm, "bot")
+        has_phone = bool(c.execute("SELECT 1 FROM users WHERE tg_id=? AND phone_src='telegram'", (frm["id"],)).fetchone())
+    if contact:
+        if contact.get("user_id") == frm.get("id"):
+            await core.tg("sendMessage", chat_id=chat, text=PHONE_ASK[lang][2], reply_markup={"remove_keyboard": True})
+        return
+    if text.startswith("/users") and frm.get("id") in core.OWNER_IDS:
+        await core.tg("sendMessage", chat_id=chat, text="Клиенты бота " + core.SHOP_NAME,
+                      reply_markup={"inline_keyboard": [[{"text": "Открыть панель клиентов", "web_app": {"url": core.BASE_URL + "/owner"}}]]})
+        return
     if text.startswith("/id"):
         await core.tg("sendMessage", chat_id=chat, text=f"Telegram ID: {frm.get('id')}")
     elif text.startswith("/admin") and frm.get("id") in core.ADMIN_IDS:
@@ -560,6 +635,10 @@ async def handle_update(u):
         msg = msg.format(n=core.SHOP_NAME)
         await core.tg("sendMessage", chat_id=chat, text=msg,
                       reply_markup={"inline_keyboard": [[{"text": btn, "web_app": {"url": core.BASE_URL}}]]})
+        if text.startswith("/start") and not has_phone:
+            ask, label, _ = PHONE_ASK[lang]
+            await core.tg("sendMessage", chat_id=chat, text=ask,
+                          reply_markup={"keyboard": [[{"text": label, "request_contact": True}]], "resize_keyboard": True, "one_time_keyboard": True})
 
 
 @app.post("/api/tg/webhook/{secret}")

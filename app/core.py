@@ -22,6 +22,10 @@ BASE_URL = os.getenv("BASE_URL", "").strip().rstrip("/")
 TG_DISABLED = os.getenv("TG_DISABLED", "") == "1"
 WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "").strip() or hashlib.sha256(("wh" + BOT_TOKEN).encode()).hexdigest()[:32]
 ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_IDS", "").replace(" ", "").split(",") if x.strip().lstrip("-").isdigit()}
+# Owners see the customers panel. Default: the first id in ADMIN_IDS.
+_own = [int(x) for x in os.getenv("OWNER_IDS", "").replace(" ", "").split(",") if x.strip().lstrip("-").isdigit()]
+_adm = [int(x) for x in os.getenv("ADMIN_IDS", "").replace(" ", "").split(",") if x.strip().lstrip("-").isdigit()]
+OWNER_IDS = set(_own or _adm[:1])
 
 SHOP_NAME = os.getenv("SHOP_NAME", "GoldStar").strip() or "GoldStar"
 PROMO_CODE = os.getenv("PROMO_CODE", "FIRST10").strip().upper()
@@ -108,6 +112,13 @@ def init_db():
         c.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT)")
         c.execute("CREATE TABLE IF NOT EXISTS promos(code TEXT PRIMARY KEY, percent INTEGER, first_only INTEGER DEFAULT 1, active INTEGER DEFAULT 1, pos INTEGER DEFAULT 0)")
         c.execute("CREATE TABLE IF NOT EXISTS seen_customers(tg_id INTEGER PRIMARY KEY)")
+        c.execute("""CREATE TABLE IF NOT EXISTS users(tg_id INTEGER PRIMARY KEY, username TEXT DEFAULT '', first_name TEXT DEFAULT '',
+            last_name TEXT DEFAULT '', lang TEXT DEFAULT '', premium INTEGER DEFAULT 0, phone TEXT DEFAULT '', phone_src TEXT DEFAULT '',
+            first_seen INTEGER, last_seen INTEGER, started INTEGER DEFAULT 0, opened_app INTEGER DEFAULT 0, blocked INTEGER DEFAULT 0)""")
+        if not c.execute("SELECT 1 FROM settings WHERE key='users_backfilled'").fetchone():
+            c.execute("""INSERT OR IGNORE INTO users(tg_id, first_name, phone, phone_src, first_seen, last_seen, opened_app)
+                SELECT tg_id, name, phone, 'order', MIN(created), MAX(created), 1 FROM orders GROUP BY tg_id""")
+            c.execute("INSERT INTO settings(key, value) VALUES('users_backfilled', '1')")
         ocols = {r[1] for r in c.execute("PRAGMA table_info(orders)")}
         pcols = {r[1] for r in c.execute("PRAGMA table_info(promos)")}
         if "min_sum" not in pcols:
@@ -263,6 +274,29 @@ async def notify_customer(o, tg_id, lang, key):
         key = "shipping_pickup"
     if key in texts:
         await tg("sendMessage", chat_id=tg_id, text=texts[key].format(no=o["no"]))
+
+
+# ---------- bot users ----------
+def track_user(c, u, source="", phone="", phone_src=""):
+    """Remember a Telegram user. source: 'bot' (wrote to the bot) or 'app' (opened the Mini App)."""
+    if not u or not u.get("id"):
+        return
+    now = int(time.time())
+    c.execute("""INSERT INTO users(tg_id, username, first_name, last_name, lang, premium, first_seen, last_seen)
+        VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(tg_id) DO UPDATE SET username=excluded.username, first_name=excluded.first_name,
+        last_name=excluded.last_name, lang=excluded.lang, premium=excluded.premium, last_seen=excluded.last_seen, blocked=0""",
+              (u["id"], u.get("username") or "", u.get("first_name") or "", u.get("last_name") or "",
+               u.get("language_code") or "", 1 if u.get("is_premium") else 0, now, now))
+    if source == "bot":
+        c.execute("UPDATE users SET started=1 WHERE tg_id=?", (u["id"],))
+    elif source == "app":
+        c.execute("UPDATE users SET opened_app=1 WHERE tg_id=?", (u["id"],))
+    if phone:
+        # a phone shared through Telegram is verified, it always wins over one typed in an order
+        if phone_src == "telegram":
+            c.execute("UPDATE users SET phone=?, phone_src='telegram' WHERE tg_id=?", (phone, u["id"]))
+        else:
+            c.execute("UPDATE users SET phone=?, phone_src=? WHERE tg_id=? AND phone_src!='telegram'", (phone, phone_src, u["id"]))
 
 
 # ---------- promo codes ----------

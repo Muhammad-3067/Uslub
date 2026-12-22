@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Клиенты бота</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#f7f1e7;--card:#fffdf9;--ink:#2a1d14;--muted:#7a6a5c;--line:#e8dccb;--accent:#8a5a1c;--chip:#f0e6d6;--bad:#b3341f;--ok:#2f6b3a}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:12px}
+header b{font-size:16px}
+header .sub{color:#cdbca8;font-size:12px}
+main{padding:12px;max-width:720px;margin:0 auto}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.st{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:left}
+.st b{display:block;font-size:22px;line-height:1.1}
+.st span{color:var(--muted);font-size:12px}
+.st.big{grid-column:1/-1;display:flex;align-items:baseline;gap:10px}
+.st.big b{font-size:34px}
+input.q{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;margin-bottom:8px}
+.row{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:6px;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+.chip{border:1px solid var(--line);border-radius:99px;padding:7px 12px;background:#fff;cursor:pointer;font-size:13px;white-space:nowrap;flex:none}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+select{padding:7px 10px;border:1px solid var(--line);border-radius:99px;background:#fff;font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.name{font-weight:800;overflow-wrap:anywhere}
+.muted{color:var(--muted);font-size:13px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin-top:8px;font-size:14px}
+.kv span{color:var(--muted)}
+.kv a,.kv button.link{color:var(--accent);font-weight:700;text-decoration:none;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.tags{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+.tag{font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;background:var(--chip);white-space:nowrap}
+.tag.ok{background:#e3efe3;color:var(--ok)}.tag.no{background:#f6e0dc;color:var(--bad)}
+.msg{padding:40px 14px;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;z-index:50}
+.more{width:100%;border:0;border-radius:12px;padding:12px;background:var(--chip);font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<header><b id="title">Клиенты бота</b><div class="sub">Видите только вы</div></header>
+<main id="app"><div class="msg muted">Загрузка…</div></main>
+<script>
+(function(){
+'use strict';
+var W=window.Telegram&&Telegram.WebApp;if(W){W.ready();W.expand()}
+var INIT=W&&W.initData||'';
+var DATA=null,q='',f='all',sort='last',shown=50;
+function $(s){return document.querySelector(s)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function money(n){return new Intl.NumberFormat('ru-RU').format(n)+' сум'}
+function dt(ts){if(!ts)return '—';return new Date(ts*1000).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})}
+function ago(ts){if(!ts)return '—';var s=Date.now()/1000-ts;if(s<120)return 'только что';if(s<3600)return Math.round(s/60)+' мин назад';if(s<86400)return Math.round(s/3600)+' ч назад';if(s<86400*30)return Math.round(s/86400)+' дн назад';return dt(ts)}
+function toast(m){var o=document.querySelectorAll('.toast');for(var i=0;i<o.length;i++)o[i].remove();var d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(function(){d.remove()},2500)}
+function copy(t){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){toast('Скопировано: '+t)},function(){toast(t)});else toast(t)}
+function openTg(u){var url='https://t.me/'+u;if(W&&W.openTelegramLink)W.openTelegramLink(url);else window.open(url,'_blank')}
+function list(){
+  var s=q.trim().toLowerCase().replace(/^@/,''),digits=s.replace(/\D/g,'');
+  var u=DATA.users.filter(function(x){
+    if(f==='phone'&&!x.phone)return false;if(f==='buyers'&&!x.orders)return false;if(f==='nobuy'&&x.orders)return false;
+    if(f==='blocked'&&!x.blocked)return false;if(f==='new'&&(Date.now()/1000-(x.first_seen||0))>7*86400)return false;
+    if(!s)return true;
+    var hay=(x.username+' '+x.first_name+' '+x.last_name).toLowerCase();
+    return hay.indexOf(s)>=0||(digits.length>=3&&((String(x.id).indexOf(digits)>=0)||x.phone.replace(/\D/g,'').indexOf(digits)>=0));
+  });
+  u.sort(function(a,b){return sort==='new'?(b.first_seen||0)-(a.first_seen||0):sort==='spent'?b.spent-a.spent||b.orders-a.orders:(b.last_seen||0)-(a.last_seen||0)});
+  return u;
+}
+function card(x){
+  var name=[x.first_name,x.last_name].filter(Boolean).join(' ')||'Без имени';
+  var tags=[];
+  if(x.orders)tags.push('<span class="tag ok">покупатель</span>');
+  if(x.blocked)tags.push('<span class="tag no">заблокировал бота</span>');
+  if(x.premium)tags.push('<span class="tag">Premium</span>');
+  if(x.lang)tags.push('<span class="tag">'+esc(x.lang.slice(0,2).toUpperCase())+'</span>');
+  return '<div class="card"><div class="top"><div class="name">'+esc(name)+'</div><div class="tags">'+tags.join('')+'</div></div>'+
+   '<div class="kv">'+
+   '<span>Username</span><div>'+(x.username?'<button class="link" data-u="'+esc(x.username)+'">@'+esc(x.username)+'</button>':'<span class="muted">нет</span>')+'</div>'+
+   '<span>User ID</span><div><button class="link" data-c="'+x.id+'">'+x.id+'</button></div>'+
+   '<span>Телефон</span><div>'+(x.phone?'<a href="tel:'+esc(x.phone.replace(/[^\d+]/g,''))+'">'+esc(x.phone)+'</a> <span class="muted">'+(x.phone_src==='telegram'?'· из Telegram':'· из заказа')+'</span>':'<span class="muted">нет</span>')+'</div>'+
+   '<span>Заказы</span><div>'+(x.orders?x.orders+' на '+money(x.spent):'<span class="muted">нет</span>')+'</div>'+
+   '<span>Впервые</span><div>'+dt(x.first_seen)+'</div>'+
+   '<span>Последний раз</span><div>'+ago(x.last_seen)+'</div>'+
+   '</div></div>';
+}
+function render(){
+  var S=DATA.stats,u=list();
+  var F=[['all','Все'],['new','Новые за 7 дней'],['phone','С телефоном'],['buyers','Покупали'],['nobuy','Не покупали'],['blocked','Заблокировали']];
+  $('#app').innerHTML=
+   '<div class="stats"><div class="st big"><b>'+S.total+'</b><span>человек пользовались ботом</span></div>'+
+   '<div class="st"><b>'+S.active_day+'</b><span>за сутки</span></div><div class="st"><b>'+S.active_week+'</b><span>за 7 дней</span></div><div class="st"><b>'+S.new_week+'</b><span>новых за 7 дней</span></div>'+
+   '<div class="st"><b>'+S.with_phone+'</b><span>с телефоном</span></div><div class="st"><b>'+S.buyers+'</b><span>покупали</span></div><div class="st"><b>'+S.blocked+'</b><span>заблокировали</span></div></div>'+
+   '<input class="q" id="q" placeholder="Поиск: имя, @username, ID или телефон" value="'+esc(q)+'" autocomplete="off">'+
+   '<div class="row">'+F.map(function(x){return '<span class="chip'+(f===x[0]?' on':'')+'" data-f="'+x[0]+'">'+x[1]+'</span>'}).join('')+'</div>'+
+   '<div class="row" style="align-items:center"><span class="muted">Найдено: '+u.length+'</span><span style="flex:1"></span><select id="sort"><option value="last"'+(sort==='last'?' selected':'')+'>Недавно были</option><option value="new"'+(sort==='new'?' selected':'')+'>Новые</option><option value="spent"'+(sort==='spent'?' selected':'')+'>Больше заказов</option></select></div>'+
+   '<div id="list">'+(u.length?u.slice(0,shown).map(card).join(''):'<div class="msg muted">Никого не найдено</div>')+'</div>'+
+   (u.length>shown?'<button class="more" id="more">Показать ещё ('+(u.length-shown)+')</button>':'');
+  var inp=$('#q');inp.oninput=function(){q=inp.value;shown=50;var pos=inp.selectionStart;render();var n=$('#q');n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}};
+  $('#sort').onchange=function(){sort=this.value;render()};
+  Array.prototype.forEach.call(document.querySelectorAll('[data-f]'),function(c){c.onclick=function(){f=c.dataset.f;shown=50;render()}});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-u]'),function(b){b.onclick=function(){openTg(b.dataset.u)}});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-c]'),function(b){b.onclick=function(){copy(b.dataset.c)}});
+  if($('#more'))$('#more').onclick=function(){shown+=100;render()};
+}
+function load(){return fetch('/api/owner/users',{headers:{'X-Init-Data':INIT}}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||r.status);return j})})}
+if(!INIT){$('#app').innerHTML='<div class="msg">Откройте панель из Telegram: отправьте боту команду /users.</div>';return}
+load().then(function(d){DATA=d;render()}).catch(function(e){$('#app').innerHTML='<div class="msg">'+(e.message==='forbidden'?'Эта панель только для владельца бота.':'Не удалось загрузить ('+esc(e.message)+').')+'</div>'});
+})();
+</script>
+</body>
+</html>

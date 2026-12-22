@@ -105,7 +105,7 @@ function ask(text,cb){if(W&&W.showConfirm&&W.isVersionAtLeast&&W.isVersionAtLeas
 function fail(e){toast(ERR[e.message]||('Ошибка: '+e.message))}
 function catName(k){var c=META.cats.filter(function(x){return x.key===k})[0];return c?c.ru:k}
 function stLabel(o,k){return k==='shipping'&&o.delivery==='pickup'?'Готов к выдаче':ST[k]}
-function loadAll(){return Promise.all([api('/api/admin/meta'),api('/api/admin/orders'),api('/api/admin/products')]).then(function(r){META=r[0];orders=r[1];prods=r[2];$('#brand').textContent=META.shop_name+' · админка'})}
+function loadAll(){return Promise.all([api('/api/admin/meta'),api('/api/admin/orders'),api('/api/admin/products')]).then(function(r){META=r[0];orders=r[1];prods=r[2];$('#brand').innerHTML=esc(META.shop_name)+' · админка'+(META.is_owner?' <a href="/owner" style="float:right;color:#e0b04f;font-size:14px">Клиенты ›</a>':'')})}
 function render(){
   $$('.tab').forEach(function(b){b.className='tab'+(b.dataset.tab===tab?' on':'')});
   if(tab==='orders')return renderOrders();
