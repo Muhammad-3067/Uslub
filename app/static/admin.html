@@ -182,7 +182,8 @@ function renderForm(){
   '<div class="chk"><input type="checkbox" id="act" '+(e.active?'checked':'')+'><label for="act" style="margin:0">Показывать в меню</label></div>'+
   (e.id?'<label>Фото (jpg, png, webp, до 5 МБ)</label><div class="row" style="justify-content:flex-start">'+(e.image?'<img class="thumb" src="'+esc(e.image)+'" alt="" style="width:84px;height:84px">':'')+
     '<input type="file" id="file" accept="image/jpeg,image/png,image/webp" style="flex:1"></div>'+(e.image?'<button class="b g sm" id="rmimg" style="margin-top:8px">Убрать фото</button>':''):'<div class="muted" style="margin-top:12px">Фото можно добавить после сохранения.</div>')+
-  '<button class="b full" id="save" style="margin-top:16px">Сохранить</button></div>';
+  '<button class="b full" id="save" style="margin-top:16px">Сохранить</button>'+
+  (e.id?'<button class="b danger full" id="delp" style="margin-top:10px">Удалить товар</button>':'')+'</div>';
   $$('.chips').forEach(function(box){box.onclick=function(ev){var c=ev.target.closest('.chip');if(!c)return;collect();var k=box.dataset.k,v=c.dataset.v,a=e[k],i=a.indexOf(v);
     if(k==='sizes'){if(v==='std'){e.sizes=['std']}else{e.sizes=e.sizes.filter(function(z){return z!=='std'});i=e.sizes.indexOf(v);if(i>=0)e.sizes.splice(i,1);else e.sizes.push(v);
       e.sizes.sort(function(a,b){return sizeOpts.indexOf(a)-sizeOpts.indexOf(b)});if(!e.sizes.length)e.sizes=['std']}
@@ -191,6 +192,8 @@ function renderForm(){
     renderForm()}});
   $('#cancel').onclick=function(){edit=null;render()};
   $('#save').onclick=save;
+  if($('#delp'))$('#delp').onclick=function(){var nm=e.n.ru||e.n.uz||'товар';ask('Удалить «'+nm+'» навсегда? Фото тоже удалится. Прошлые заказы с ним сохранятся. Если нужно убрать товар на время, лучше снимите галочку «Показывать в меню».',function(){
+    withBusy('Удаление…',api('/api/admin/products/'+e.id,{method:'DELETE'})).then(function(){return refreshProds()}).then(function(){edit=null;render();toast('Товар удалён')}).catch(fail)})};
   if($('#rmimg'))$('#rmimg').onclick=function(){collect();withBusy('Удаление фото…',api('/api/admin/products/'+e.id+'/image',{method:'DELETE'})).then(function(){e.image='';refreshProds();renderForm()}).catch(fail)};
   if($('#file'))$('#file').onchange=function(){var f=this.files[0];if(!f)return;collect();
     upload('/api/admin/products/'+e.id+'/image',f).then(function(r){e.image=r.image;refreshProds();renderForm();toast('Фото загружено')}).catch(fail)};

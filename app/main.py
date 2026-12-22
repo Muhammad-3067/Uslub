@@ -518,9 +518,19 @@ async def admin_edit_product(pid: int, body: ProductIn, _=Depends(admin)):
 
 
 @app.delete("/api/admin/products/{pid}")
-async def admin_hide_product(pid: int, _=Depends(admin)):
+async def admin_delete_product(pid: int, _=Depends(admin)):
+    """Delete a product for good. Past orders keep their own copy of name and price."""
     with conn() as c:
-        c.execute("UPDATE products SET active=0 WHERE id=?", (pid,))
+        r = c.execute("SELECT image FROM products WHERE id=?", (pid,)).fetchone()
+        if not r:
+            raise HTTPException(404, "not_found")
+        c.execute("DELETE FROM products WHERE id=?", (pid,))
+    img = r["image"] or ""
+    if img.startswith("/img/"):
+        try:
+            os.remove(os.path.join(core.IMG_DIR, os.path.basename(img)))
+        except OSError:
+            pass
     return {"ok": True}
 
 
