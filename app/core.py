@@ -252,7 +252,7 @@ def admin_order_text(o):
     if o["note"]:
         lines.append("Комментарий: " + o["note"])
     for it in o["items"]:
-        lines.append(f"- {it['n']['ru']} · {it['color']} · {it['size']} × {it['qty']} = {money(it['sum'])}")
+        lines.append(f"- {it['n']['ru']}" + (f" · {it['size']}" if it['size'] != "std" else "") + f" × {it['qty']} = {money(it['sum'])}")
     lines.append(f"Итого: {money(o['total'])}")
     lines.append("Оплата: Click" + (" (оплачено)" if o["paid"] else " (ожидается)") if o["pay"] == "click" else "Оплата: наличными при получении")
     return "\n".join(lines)

@@ -2,3 +2,6 @@
 	encode gzip
 	reverse_proxy app:8000
 }
+
+# extra sites on the same server (for example the clothing shop), one file each
+import /etc/caddy/sites/*.caddy

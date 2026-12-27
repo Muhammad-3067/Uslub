@@ -57,6 +57,8 @@ else
 fi
 
 echo "== 6/6 Запуск"
+mkdir -p sites
+[ -e sites/_empty.caddy ] || echo '# placeholder' > sites/_empty.caddy
 docker compose up -d --build
 (crontab -l 2>/dev/null | grep -v uslub/backup.sh; echo "30 3 * * * /opt/uslub/backup.sh") | crontab -
 echo
