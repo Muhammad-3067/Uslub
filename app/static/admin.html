@@ -12,8 +12,8 @@ body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-seri
 button,input,select,textarea{font:inherit;color:inherit}
 header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:10px 12px}
 .brand{font-weight:800;font-size:16px;margin-bottom:8px}
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
-.tab{background:transparent;border:1px solid #6b5a4c;color:#fff;border-radius:10px;padding:8px 2px;font-weight:700;font-size:13px;white-space:nowrap}
+.tabs{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}.tabs::-webkit-scrollbar{display:none}
+.tab{flex:1 0 auto;background:transparent;border:1px solid #6b5a4c;color:#fff;border-radius:10px;padding:8px 11px;font-weight:700;font-size:13px;white-space:nowrap}
 .tab.on{background:#fff;color:var(--ink);border-color:#fff}
 main{padding:12px;max-width:720px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
@@ -66,12 +66,28 @@ a{color:var(--accent);font-weight:700}
 .pr .x{height:42px}
 .b.danger{background:#f6e0dc;color:var(--bad)}
 .filters{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px}
+
+.aud{display:grid;gap:6px}
+.aud label{display:flex;align-items:center;gap:10px;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-weight:600;cursor:pointer}
+.aud label.on{border-color:var(--accent);background:rgba(224,176,79,.12)}
+.aud input{width:18px;height:18px;flex:none;margin:0;padding:0;accent-color:var(--ink)}
+.aud label span{flex:1;min-width:0}.aud label em{font-style:normal;font-weight:800;min-width:24px;text-align:right}
+.cnt{font-size:12px;text-align:right;margin-top:4px}.cnt.bad{color:var(--bad)}
+.nimg{margin-top:8px;position:relative}.nimg img{width:100%;max-height:220px;object-fit:cover;border-radius:12px;display:block}
+.nimg button{position:absolute;top:8px;right:8px}
+.prev{background:#e6ddd2;border-radius:14px;padding:12px}
+.bub{background:#fff;border-radius:14px 14px 14px 4px;overflow:hidden;max-width:320px;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.bub img{width:100%;display:block;max-height:200px;object-fit:cover}
+.bub .t{padding:8px 10px;white-space:pre-wrap;word-wrap:break-word;font-size:14px;line-height:1.4}
+.bub .k{margin:0 6px 6px;padding:8px;border-radius:10px;background:rgba(80,140,200,.14);color:#2f6ea5;text-align:center;font-weight:700;font-size:13px}
+.bar{height:8px;border-radius:99px;background:var(--chip);overflow:hidden;margin:8px 0 4px}.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.hist .t{white-space:pre-wrap;word-wrap:break-word;max-height:66px;overflow:hidden;margin:6px 0}
 </style>
 </head>
 <body>
 <header>
   <div class="brand" id="brand">Админка</div>
-  <div class="tabs"><button class="tab on" data-tab="orders">Заказы</button><button class="tab" data-tab="prod">Товары</button><button class="tab" data-tab="dv">Доставка</button><button class="tab" data-tab="set">Настройки</button></div>
+  <div class="tabs"><button class="tab on" data-tab="orders">Заказы</button><button class="tab" data-tab="prod">Товары</button><button class="tab" data-tab="dv">Доставка</button><button class="tab" data-tab="news">Рассылка</button><button class="tab" data-tab="set">Настройки</button></div>
 </header>
 <main id="app"><div class="msg muted">Загрузка…</div></main>
 <script>
@@ -84,7 +100,7 @@ var ST={new:'Новый',accepted:'Готовится',shipping:'В пути',do
 var ERR={name_required:'Введите название хотя бы на одном языке',bad_product:'Выберите категорию и иллюстрацию',need_size:'Выберите хотя бы один объём',
   bad_image:'Нужен файл jpg, png или webp',image_too_big:'Фото больше 5 МБ',cat_in_use:'В этой категории есть товары. Сначала перенесите их в другую категорию.',
   kind_in_use:'Эту иллюстрацию используют товары. Сначала выберите им другую.',builtin_kind:'Встроенную иллюстрацию удалить нельзя',bad_size:'Объём: от 1 до 12 символов',
-  too_many_items:'Слишком много пунктов',bad_promo:'Промокод: от 3 до 20 латинских букв и цифр, без пробелов',order_active:'Удалить можно только выполненный или отменённый заказ',network:'Нет связи с сервером',duplicate:'Повтор в списке',need_one:'Нужна хотя бы одна категория',need_delivery:'Включите хотя бы один способ: курьер или самовывоз',forbidden:'Нет прав администратора',bad_auth:'Откройте админку из Telegram'};
+  too_many_items:'Слишком много пунктов',bad_promo:'Промокод: от 3 до 20 латинских букв и цифр, без пробелов',order_active:'Удалить можно только выполненный или отменённый заказ',network:'Нет связи с сервером',duplicate:'Повтор в списке',need_one:'Нужна хотя бы одна категория',need_delivery:'Включите хотя бы один способ: курьер или самовывоз',forbidden:'Нет прав администратора',bc_empty:'Напишите текст на узбекском',bc_long:'Текст слишком длинный',bc_busy:'Дождитесь окончания прошлой рассылки или остановите её',bc_nobody:'В этой группе пока никого нет',bc_test_failed:'Не удалось отправить пробное. Напишите боту /start и попробуйте снова',bad_audience:'Выберите, кому отправить',bc_running:'Сначала остановите рассылку',image_too_big:'Фото больше 5 МБ',bad_image:'Нужен JPG, PNG или WEBP',bad_auth:'Откройте админку из Telegram'};
 function $(s){return document.querySelector(s)}
 function $$(s){return Array.prototype.slice.call(document.querySelectorAll(s))}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -107,10 +123,11 @@ function catName(k){var c=META.cats.filter(function(x){return x.key===k})[0];ret
 function stLabel(o,k){return k==='shipping'&&o.delivery==='pickup'?'Готов к выдаче':ST[k]}
 function loadAll(){return Promise.all([api('/api/admin/meta'),api('/api/admin/orders'),api('/api/admin/products')]).then(function(r){META=r[0];orders=r[1];prods=r[2];$('#brand').innerHTML=esc(META.shop_name)+' · админка'+(META.is_owner?' <a href="/owner" style="float:right;color:#e0b04f;font-size:14px">Клиенты ›</a>':'')})}
 function render(){
-  $$('.tab').forEach(function(b){b.className='tab'+(b.dataset.tab===tab?' on':'')});
+  $$('.tab').forEach(function(b){b.className='tab'+(b.dataset.tab===tab?' on':'');if(b.dataset.tab===tab&&b.scrollIntoView)b.scrollIntoView({block:'nearest',inline:'nearest'})});
   if(tab==='orders')return renderOrders();
   if(tab==='set')return renderSettings();
   if(tab==='dv')return renderDelivery();
+  if(tab==='news')return renderNews();
   if(edit)return renderForm();
   renderProds();
 }
@@ -279,7 +296,67 @@ function renderDelivery(){
     $('#dvsave').disabled=true;
     withBusy('Сохранение…',api('/api/admin/settings/delivery',{method:'PUT',body:body}).then(function(){return loadAll()})).then(function(){renderDelivery();toast('Сохранено')}).catch(function(e){$('#dvsave').disabled=false;fail(e)})};
 }
-$$('.tab').forEach(function(b){b.onclick=function(){tab=b.dataset.tab;edit=null;draft=null;render();scrollTo(0,0)}});
+
+/* ---------- news broadcast ---------- */
+var NEWS=null,nd={uz:'',ru:'',aud:'all',btn:true,file:null,url:''},newsTimer=null;
+var AUD=[['all','Все пользователи бота'],['buyers','Кто уже покупал'],['nonbuyers','Кто ещё не покупал'],['new7','Новые за 7 дней'],['idle30','Не заходили 30+ дней']];
+var BST={sending:'Отправляется',done:'Отправлено',stopped:'Остановлено'};
+function loadNews(){return api('/api/admin/broadcasts').then(function(r){NEWS=r})}
+function newsPoll(){clearTimeout(newsTimer);if(tab!=='news'||!NEWS)return;
+  if(NEWS.items.some(function(b){return b.status==='sending'}))newsTimer=setTimeout(function(){loadNews().then(function(){if(tab==='news')renderNewsHist()}).catch(function(){}).then(newsPoll)},2500)}
+function renderNews(){
+  if(!NEWS){$('#app').innerHTML='<div class="msg muted">Загрузка…</div>';loadNews().then(renderNews).catch(fail);return}
+  var lim=nd.file?1024:4096;
+  $('#app').innerHTML='<div class="card"><h2>Новая рассылка</h2><div class="muted">Сообщение придёт от бота в личный чат. Получат только те, кто запускал бота и не заблокировал его.</div>'+
+    '<label>Текст на узбекском (обязательно)</label><textarea id="nuz" rows="5" maxlength="'+lim+'" placeholder="Yangi yil munosabati bilan barcha ichimliklarga 20% chegirma!">'+esc(nd.uz)+'</textarea><div class="cnt" id="cuz"></div>'+
+    '<label>Текст на русском (необязательно)</label><textarea id="nru" rows="5" maxlength="'+lim+'" placeholder="Если оставить пустым, русскоязычные получат узбекский текст">'+esc(nd.ru)+'</textarea><div class="cnt" id="cru"></div>'+
+    '<label>Фото (необязательно)</label>'+(nd.url?'<div class="nimg"><img src="'+nd.url+'" alt=""><button class="b sm danger" id="nrm" type="button">Убрать</button></div>':'<input type="file" id="nfile" accept="image/jpeg,image/png,image/webp">')+
+    '<div class="muted" style="margin-top:4px">С фото текст не длиннее 1024 символов (ограничение Telegram).</div>'+
+    '<div class="chk" style="margin-top:12px"><input type="checkbox" id="nbtn"'+(nd.btn?' checked':'')+'><label for="nbtn" style="margin:0">Кнопка «☕ Открыть меню» под сообщением</label></div>'+
+    '<label>Кому отправить</label><div class="aud">'+AUD.map(function(a){return '<label class="'+(nd.aud===a[0]?'on':'')+'"><input type="radio" name="naud" value="'+a[0]+'"'+(nd.aud===a[0]?' checked':'')+'><span>'+a[1]+'</span><em>'+NEWS.counts[a[0]]+'</em></label>'}).join('')+'</div></div>'+
+    '<div class="card"><h2>Как будет выглядеть</h2><div class="prev"><div class="bub">'+(nd.url?'<img src="'+nd.url+'" alt="">':'')+'<div class="t" id="pv"></div>'+(nd.btn?'<div class="k">☕ Menyuni ochish</div>':'')+'</div></div></div>'+
+    '<div class="grid2"><button class="b g full" id="ntest" type="button">Пробное мне</button><button class="b full" id="nsend" type="button">Отправить</button></div>'+
+    '<div id="nhist"></div>';
+  function upd(){nd.uz=$('#nuz').value;nd.ru=$('#nru').value;
+    [['nuz','cuz'],['nru','cru']].forEach(function(x){var n=$('#'+x[0]).value.length,e=$('#'+x[1]);e.textContent=n+' / '+lim;e.className='cnt'+(n>lim?' bad':' muted')});
+    $('#pv').textContent=nd.uz.trim()||'Текст сообщения…'}
+  upd();$('#nuz').oninput=upd;$('#nru').oninput=upd;
+  $('#nbtn').onchange=function(){nd.btn=this.checked;renderNews()};
+  $$('[name=naud]').forEach(function(r){r.onchange=function(){nd.aud=r.value;$$('.aud label').forEach(function(l){l.className=l.querySelector('input').checked?'on':''})}});
+  if($('#nfile'))$('#nfile').onchange=function(){var f=this.files[0];if(!f)return;if(f.size>5*1024*1024){toast('Фото больше 5 МБ');this.value='';return}
+    nd.file=f;nd.url=URL.createObjectURL(f);upd();renderNews()};
+  if($('#nrm'))$('#nrm').onclick=function(){nd.file=null;nd.url='';renderNews()};
+  $('#ntest').onclick=function(){sendNews(true)};
+  $('#nsend').onclick=function(){
+    if(nd.uz.trim().length<2)return toast('Напишите текст на узбекском');
+    var n=NEWS.counts[nd.aud],name=AUD.filter(function(a){return a[0]===nd.aud})[0][1];
+    if(!n)return toast('В этой группе пока никого нет');
+    ask('Отправить сообщение: «'+name+'», '+n+' чел.? Отменить отправленное нельзя.',function(){sendNews(false)})};
+  renderNewsHist();newsPoll();
+}
+function sendNews(test){
+  if(nd.uz.trim().length<2)return toast('Напишите текст на узбекском');
+  var fd=new FormData();fd.append('text_uz',nd.uz);fd.append('text_ru',nd.ru);fd.append('audience',nd.aud);fd.append('button',nd.btn?1:0);fd.append('test',test?1:0);
+  if(nd.file)fd.append('file',nd.file);
+  withBusy(test?'Отправляю пробное…':'Запускаю рассылку…',api('/api/admin/broadcasts',{method:'POST',body:fd})).then(function(){
+    if(test){toast('Пробное сообщение отправлено вам в чат с ботом');return}
+    nd={uz:'',ru:'',aud:'all',btn:true,file:null,url:''};toast('Рассылка запущена');return loadNews().then(function(){renderNews();scrollTo(0,document.body.scrollHeight)})
+  }).catch(fail)}
+function renderNewsHist(){
+  var el=$('#nhist');if(!el||!NEWS)return;
+  if(!NEWS.items.length){el.innerHTML='';return}
+  el.innerHTML='<h2 style="margin:18px 2px 8px">История рассылок</h2>'+NEWS.items.map(function(b){
+    var done=b.sent+b.failed+b.blocked,pct=b.total?Math.min(100,Math.round(done/b.total*100)):100,aud=(AUD.filter(function(a){return a[0]===b.audience})[0]||['',''])[1];
+    var d=new Date(b.created*1000).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+    return '<div class="card hist"><div class="row"><b>'+d+'</b><span class="pill'+(b.status==='done'?' yes':b.status==='stopped'?' no':'')+'">'+BST[b.status]+'</span></div>'+
+      '<div class="muted">'+esc(aud)+(b.image?' · с фото':'')+'</div><div class="t">'+esc(b.text_uz)+'</div>'+
+      '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
+      '<div class="muted">Доставлено '+b.sent+' из '+b.total+(b.blocked?' · заблокировали бота: '+b.blocked:'')+(b.failed?' · ошибки: '+b.failed:'')+'</div>'+
+      (b.status==='sending'?'<button class="b danger full" style="margin-top:10px" data-bstop="'+b.id+'">Остановить</button>':'<button class="b g sm" style="margin-top:10px" data-bdel="'+b.id+'">Удалить из истории</button>')+'</div>'}).join('');
+  $$('[data-bstop]').forEach(function(x){x.onclick=function(){ask('Остановить рассылку? Те, кто уже получил, сообщение сохранят.',function(){api('/api/admin/broadcasts/'+x.dataset.bstop+'/stop',{method:'POST'}).then(loadNews).then(renderNewsHist).catch(fail)})}});
+  $$('[data-bdel]').forEach(function(x){x.onclick=function(){ask('Удалить эту запись из истории? У людей сообщение останется.',function(){api('/api/admin/broadcasts/'+x.dataset.bdel,{method:'DELETE'}).then(loadNews).then(renderNewsHist).catch(fail)})}});
+}
+$$('.tab').forEach(function(b){b.onclick=function(){tab=b.dataset.tab;edit=null;draft=null;if(tab==='news')NEWS=null;render();scrollTo(0,0)}});
 if(!INIT){$('#app').innerHTML='<div class="msg">Откройте админку из Telegram: отправьте боту команду /admin.</div>'}
 else loadAll().then(render).catch(function(e){$('#app').innerHTML='<div class="msg">'+(e.message==='forbidden'?'Нет доступа. Добавьте ваш Telegram ID в ADMIN_IDS в файле /opt/uslub/.env и перезапустите: cd /opt/uslub && docker compose up -d':'Ошибка загрузки ('+esc(e.message)+'). Попробуйте позже.')+'</div>'});
 setInterval(function(){if(tab==='orders'&&META&&document.activeElement.tagName!=='SELECT')api('/api/admin/orders').then(function(r){if(JSON.stringify(r)!==JSON.stringify(orders)){orders=r;if(tab==='orders')renderOrders()}}).catch(function(){})},20000);

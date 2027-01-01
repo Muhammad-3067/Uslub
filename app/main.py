@@ -9,7 +9,7 @@ import uuid
 from contextlib import asynccontextmanager
 from typing import Literal
 
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -30,6 +30,10 @@ async def lifespan(app):
         await core.tg("setChatMenuButton", menu_button={"type": "web_app", "text": core.SHOP_NAME[:16], "web_app": {"url": core.BASE_URL}})
         await core.tg("setMyCommands", commands=[{"command": "start", "description": "Открыть магазин / Doʻkonni ochish"},
                                                   {"command": "id", "description": "Мой Telegram ID"}])
+    # a restart (deploy, reboot) must not lose a broadcast that was in progress: continue from the saved cursor
+    with conn() as c:
+        for r in c.execute("SELECT id FROM broadcasts WHERE status='sending'").fetchall():
+            _start_broadcast(r[0])
     yield
 
 
@@ -593,6 +597,197 @@ async def admin_image(pid: int, file: UploadFile = File(...), _=Depends(admin)):
 async def admin_image_remove(pid: int, _=Depends(admin)):
     with conn() as c:
         c.execute("UPDATE products SET image='' WHERE id=?", (pid,))
+    return {"ok": True}
+
+
+# ---------- admin: broadcasts (news to bot users) ----------
+AUDIENCES = {
+    "all": "1=1",
+    "buyers": "u.tg_id IN (SELECT tg_id FROM orders)",
+    "nonbuyers": "u.tg_id NOT IN (SELECT tg_id FROM orders)",
+    "new7": "u.first_seen >= :week",
+    "idle30": "u.last_seen < :month",
+}
+BTN_TEXT = {"uz": "☕ Menyuni ochish", "ru": "☕ Открыть меню"}
+_bc_tasks = {}
+
+
+def _aud_where(aud):
+    return f"u.blocked=0 AND ({AUDIENCES[aud]})"
+
+
+def _aud_params():
+    now = int(time.time())
+    return {"week": now - 7 * 86400, "month": now - 30 * 86400}
+
+
+def _bc_dict(r):
+    d = dict(r)
+    d.pop("by_id", None)
+    return d
+
+
+def _bc_payload(b, lang, photo=None):
+    """Telegram method + arguments for one recipient."""
+    ru = (lang or "").lower().startswith("ru")
+    text = (b["text_ru"] if ru and b["text_ru"] else b["text_uz"]).strip()
+    kb = {"inline_keyboard": [[{"text": BTN_TEXT["ru" if ru else "uz"], "web_app": {"url": core.BASE_URL}}]]} if b["button"] and core.BASE_URL else None
+    args = {}
+    if kb:
+        args["reply_markup"] = kb
+    if b["image"]:
+        return "sendPhoto", dict(args, photo=photo or (core.BASE_URL + b["image"]), caption=text)
+    return "sendMessage", dict(args, text=text, link_preview_options={"is_disabled": True})
+
+
+async def _send_one(cl, method, payload):
+    """Returns ('ok', response) | ('blocked', None) | ('failed', None). Waits when Telegram asks to slow down."""
+    for _ in range(3):
+        try:
+            r = (await cl.post(f"https://api.telegram.org/bot{core.BOT_TOKEN}/{method}", json=payload)).json()
+        except Exception:
+            await asyncio.sleep(2)
+            continue
+        if r.get("ok"):
+            return "ok", r
+        code = r.get("error_code")
+        if code == 429:
+            await asyncio.sleep(int((r.get("parameters") or {}).get("retry_after", 3)) + 1)
+            continue
+        if code == 403 or "chat not found" in (r.get("description") or "").lower():
+            return "blocked", None
+        return "failed", None
+    return "failed", None
+
+
+async def _run_broadcast(bid):
+    import httpx
+    photo = None
+    async with httpx.AsyncClient(timeout=20) as cl:
+        while True:
+            with conn() as c:
+                b = c.execute("SELECT * FROM broadcasts WHERE id=?", (bid,)).fetchone()
+                if not b or b["status"] != "sending":
+                    return
+                batch = c.execute(f"SELECT u.tg_id, u.lang FROM users u WHERE {_aud_where(b['audience'])} AND u.tg_id > :cur ORDER BY u.tg_id LIMIT 50",
+                                  dict(_aud_params(), cur=b["cursor"])).fetchall()
+            if not batch:
+                with conn() as c:
+                    c.execute("UPDATE broadcasts SET status='done', finished=? WHERE id=? AND status='sending'", (int(time.time()), bid))
+                return
+            for u in batch:
+                with conn() as c:
+                    if c.execute("SELECT status FROM broadcasts WHERE id=?", (bid,)).fetchone()[0] != "sending":
+                        return
+                method, payload = _bc_payload(b, u["lang"], photo)
+                payload["chat_id"] = u["tg_id"]
+                res, r = await _send_one(cl, method, payload) if not core.TG_DISABLED else ("ok", None)
+                if res == "ok" and b["image"] and not photo and r:
+                    try:
+                        photo = r["result"]["photo"][-1]["file_id"]  # reuse the uploaded photo for everyone else
+                    except (KeyError, IndexError, TypeError):
+                        pass
+                col = {"ok": "sent", "blocked": "blocked", "failed": "failed"}[res]
+                with conn() as c:
+                    c.execute(f"UPDATE broadcasts SET {col}={col}+1, cursor=? WHERE id=?", (u["tg_id"], bid))
+                    if res == "blocked":
+                        c.execute("UPDATE users SET blocked=1 WHERE tg_id=?", (u["tg_id"],))
+                await asyncio.sleep(0.05)  # ~20 messages a second, under Telegram's limit
+
+
+def _start_broadcast(bid):
+    t = _bc_tasks.get(bid)
+    if t and not t.done():
+        return
+    _bc_tasks[bid] = asyncio.create_task(_run_broadcast(bid))
+
+
+@app.get("/api/admin/broadcasts")
+async def admin_broadcasts(_=Depends(admin)):
+    with conn() as c:
+        p = _aud_params()
+        counts = {k: c.execute(f"SELECT COUNT(*) FROM users u WHERE {_aud_where(k)}", p).fetchone()[0] for k in AUDIENCES}
+        rows = c.execute("SELECT * FROM broadcasts ORDER BY id DESC LIMIT 20").fetchall()
+    return {"counts": counts, "items": [_bc_dict(r) for r in rows]}
+
+
+def _bc_validate(text_uz, text_ru, has_image):
+    text_uz, text_ru = (text_uz or "").strip(), (text_ru or "").strip()
+    if len(text_uz) < 2:
+        raise ApiError("bc_empty")
+    lim = 1024 if has_image else 4096
+    if len(text_uz) > lim or len(text_ru) > lim:
+        raise ApiError("bc_long", limit=lim)
+    return text_uz, text_ru
+
+
+@app.post("/api/admin/broadcasts")
+async def admin_broadcast_create(text_uz: str = Form(""), text_ru: str = Form(""), audience: str = Form("all"),
+                                 button: int = Form(1), test: int = Form(0), file: UploadFile | None = File(None), me=Depends(admin)):
+    if audience not in AUDIENCES:
+        raise ApiError("bad_audience")
+    has_image = bool(file and file.filename)
+    text_uz, text_ru = _bc_validate(text_uz, text_ru, has_image)
+    image = await save_image(file, "news") if has_image else ""
+    b = {"text_uz": text_uz, "text_ru": text_ru, "image": image, "button": 1 if button else 0}
+    if test:
+        import httpx
+        async with httpx.AsyncClient(timeout=20) as cl:
+            res = "ok"
+            for lang in (["uz", "ru"] if text_ru else ["uz"]):
+                method, payload = _bc_payload(b, lang)
+                payload["chat_id"] = me["id"]
+                if core.TG_DISABLED:
+                    continue
+                res, _r = await _send_one(cl, method, payload)
+                if res != "ok":
+                    break
+        if image:
+            try:
+                os.remove(os.path.join(core.IMG_DIR, os.path.basename(image)))
+            except OSError:
+                pass
+        if res != "ok":
+            raise ApiError("bc_test_failed")
+        return {"ok": True, "test": True}
+    with conn() as c:
+        if c.execute("SELECT 1 FROM broadcasts WHERE status='sending'").fetchone():
+            raise ApiError("bc_busy")
+        total = c.execute(f"SELECT COUNT(*) FROM users u WHERE {_aud_where(audience)}", _aud_params()).fetchone()[0]
+        if not total:
+            raise ApiError("bc_nobody")
+        cur = c.execute("INSERT INTO broadcasts(created, by_id, text_uz, text_ru, image, button, audience, total) VALUES(?,?,?,?,?,?,?,?)",
+                        (int(time.time()), me["id"], text_uz, text_ru, image, b["button"], audience, total))
+        bid = cur.lastrowid
+        r = c.execute("SELECT * FROM broadcasts WHERE id=?", (bid,)).fetchone()
+    _start_broadcast(bid)
+    return _bc_dict(r)
+
+
+@app.post("/api/admin/broadcasts/{bid}/stop")
+async def admin_broadcast_stop(bid: int, _=Depends(admin)):
+    with conn() as c:
+        c.execute("UPDATE broadcasts SET status='stopped', finished=? WHERE id=? AND status='sending'", (int(time.time()), bid))
+        r = c.execute("SELECT * FROM broadcasts WHERE id=?", (bid,)).fetchone()
+    if not r:
+        raise HTTPException(404, "not_found")
+    return _bc_dict(r)
+
+
+@app.delete("/api/admin/broadcasts/{bid}")
+async def admin_broadcast_delete(bid: int, _=Depends(admin)):
+    with conn() as c:
+        r = c.execute("SELECT * FROM broadcasts WHERE id=?", (bid,)).fetchone()
+        if not r:
+            raise HTTPException(404, "not_found")
+        if r["status"] == "sending":
+            raise ApiError("bc_running")
+        c.execute("DELETE FROM broadcasts WHERE id=?", (bid,))
+    if r["image"]:
+        try:
+            os.remove(os.path.join(core.IMG_DIR, os.path.basename(r["image"])))
+        except OSError:
+            pass
     return {"ok": True}
 
 

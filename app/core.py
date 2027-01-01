@@ -112,6 +112,10 @@ def init_db():
         c.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT)")
         c.execute("CREATE TABLE IF NOT EXISTS promos(code TEXT PRIMARY KEY, percent INTEGER, first_only INTEGER DEFAULT 1, active INTEGER DEFAULT 1, pos INTEGER DEFAULT 0)")
         c.execute("CREATE TABLE IF NOT EXISTS seen_customers(tg_id INTEGER PRIMARY KEY)")
+        c.execute("""CREATE TABLE IF NOT EXISTS broadcasts(id INTEGER PRIMARY KEY AUTOINCREMENT, created INTEGER, by_id INTEGER,
+            text_uz TEXT, text_ru TEXT DEFAULT '', image TEXT DEFAULT '', button INTEGER DEFAULT 1, audience TEXT,
+            status TEXT DEFAULT 'sending', total INTEGER DEFAULT 0, sent INTEGER DEFAULT 0, failed INTEGER DEFAULT 0,
+            blocked INTEGER DEFAULT 0, cursor INTEGER DEFAULT 0, finished INTEGER DEFAULT 0)""")
         c.execute("""CREATE TABLE IF NOT EXISTS users(tg_id INTEGER PRIMARY KEY, username TEXT DEFAULT '', first_name TEXT DEFAULT '',
             last_name TEXT DEFAULT '', lang TEXT DEFAULT '', premium INTEGER DEFAULT 0, phone TEXT DEFAULT '', phone_src TEXT DEFAULT '',
             first_seen INTEGER, last_seen INTEGER, started INTEGER DEFAULT 0, opened_app INTEGER DEFAULT 0, blocked INTEGER DEFAULT 0)""")
