@@ -1,6 +1,7 @@
 {$DOMAIN} {
 	encode gzip
-	reverse_proxy app:8000
+	# unique name: the clothing shop shares this network and also has a service called app
+	reverse_proxy goldstar-app:8000
 }
 
 # extra sites on the same server (for example the clothing shop), one file each
