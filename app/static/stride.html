@@ -274,7 +274,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .shop .chips{padding:10px 0 6px;margin:0 -16px;padding-left:16px}
 .shop .chip{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:10px 14px;background:transparent;border:1.5px solid rgba(28,26,31,.18)}
 .shop .chip[aria-pressed="true"]{background:var(--ink);color:var(--cream);border-color:var(--ink)}
-.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;perspective:1200px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
 .scard{position:relative;border-radius:18px;background:var(--c);aspect-ratio:3/4.2;transform-style:preserve-3d;transition:transform .15s,box-shadow .15s;opacity:0;translate:0 24px}
 .scard.in{opacity:1;translate:0 0;transition:opacity .7s var(--ease),translate .7s var(--ease),transform .15s,box-shadow .15s}
 .scard:active{transform:scale(.97)}
@@ -1048,7 +1048,7 @@ function renderGrid(){
   if(RM||!('IntersectionObserver' in window)){cs.forEach(function(c){c.classList.add('in')})}
   else{var io=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){var i=cs.indexOf(x.target);setTimeout(function(){x.target.classList.add('in')},(i%2)*80);io.unobserve(x.target)}})},{threshold:.12});cs.forEach(function(c){io.observe(c)})}
   if(matchMedia('(pointer:fine)').matches)cs.forEach(function(c){
-    c.addEventListener('mousemove',function(e){var b=c.getBoundingClientRect(),x=(e.clientX-b.left)/b.width-.5,y=(e.clientY-b.top)/b.height-.5;c.style.transform='translateY(-8px) rotateX('+(-y*12)+'deg) rotateY('+(x*12)+'deg)';c.style.boxShadow='0 24px 40px -18px rgba(40,30,20,.35)'});
+    c.addEventListener('mousemove',function(e){var b=c.getBoundingClientRect(),x=(e.clientX-b.left)/b.width-.5,y=(e.clientY-b.top)/b.height-.5;c.style.transform='perspective(900px) translateY(-8px) rotateX('+(-y*12)+'deg) rotateY('+(x*12)+'deg)';c.style.boxShadow='0 24px 40px -18px rgba(40,30,20,.35)'});
     c.addEventListener('mouseleave',function(){c.style.transform='';c.style.boxShadow=''})});
 }
 /* fly from an element to the basket */
