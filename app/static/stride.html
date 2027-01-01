@@ -359,6 +359,52 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 @media (max-width:359px){.brand span{display:none}.pill button{padding:0 11px;font-size:13px}.sbar{gap:6px;padding:0 8px}.sbar.has .pill button{padding:0 8px;font-size:12px}.cartbar button{padding:0 10px}.scard .pr{font-size:11px;right:52px}.scard .plus{width:38px;height:38px}.scard .nm{font-size:15px}}
 @media (prefers-reduced-motion:reduce){.bit{opacity:.55!important}.scard,.shead .ln span,.scap{opacity:1!important;transform:none!important;translate:none!important}}
 
+
+/* ---- Stride: my orders ---- */
+.o-list{gap:16px}
+.o-top{display:flex;align-items:center;gap:14px;background:var(--dark);color:var(--cream);border-radius:20px;padding:16px 18px;position:relative;overflow:hidden}
+.o-top:after{content:"";position:absolute;right:-40px;top:-50px;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(240,232,224,.22),transparent 70%)}
+.o-big{font:400 54px/1 'Archivo Black',sans-serif;color:transparent;-webkit-text-stroke:1.6px currentColor;letter-spacing:-.02em}
+.o-top .o-big{color:transparent;-webkit-text-stroke-color:var(--cream)}
+.o-tl{display:grid;gap:4px}.o-tl b{font:400 18px/1.1 'Archivo Black',sans-serif;text-transform:uppercase}
+.o-tl span{font:500 12px/1.2 'DM Mono',monospace;opacity:.75;text-transform:uppercase;letter-spacing:.04em}
+.o-empty{display:grid;justify-items:center;text-align:center;gap:8px;padding:40px 10px}.o-empty .o-big{color:transparent;-webkit-text-stroke:1.6px var(--ink);font-size:80px;opacity:.35}
+.o-card{background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 10px 30px -18px rgba(28,26,31,.35)}
+.o-band{background:var(--oc);height:92px;position:relative;display:flex;align-items:flex-end;padding:12px 16px;overflow:hidden}
+.o-no{display:grid;gap:2px;position:relative;z-index:1}
+.o-no small{font:500 10px/1 'DM Mono',monospace;text-transform:uppercase;letter-spacing:.08em;color:rgba(28,26,31,.65)}
+.o-no b{font:400 30px/1 'Archivo Black',sans-serif;color:var(--ink);letter-spacing:-.01em}
+.o-art{position:absolute;right:6px;bottom:-14px;width:118px;height:118px;transform:rotate(-8deg);filter:drop-shadow(0 10px 12px rgba(28,26,31,.25))}
+.o-art svg,.o-art img{width:100%;height:100%;object-fit:contain}
+.o-art img.ph{border-radius:16px;object-fit:cover}
+.o-card.off .o-art{filter:grayscale(1);opacity:.6}
+.o-body{padding:14px 16px 16px;display:grid;gap:12px}
+.o-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.o-st{display:inline-flex;align-items:center;gap:7px;background:var(--ink);color:var(--cream);border-radius:99px;padding:6px 12px;font:600 12px/1 Inter,sans-serif}
+.o-st i{width:7px;height:7px;border-radius:50%;background:var(--oc);box-shadow:0 0 0 3px rgba(255,255,255,.12)}
+.o-st.done{background:#2f6b4f}.o-card.off .o-st{background:#8d8680}
+.o-date{font:500 11px/1 'DM Mono',monospace;color:rgba(28,26,31,.55)}
+.o-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;position:relative;padding:2px 0}
+.o-steps div{display:grid;justify-items:center;gap:6px;text-align:center;position:relative}
+.o-steps div:not(:first-child):before{content:"";position:absolute;top:6px;right:50%;width:100%;height:2px;background:#e7dfd7;z-index:0}
+.o-steps div.on:not(:first-child):before{background:var(--ink)}
+.o-steps i{width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid #e0d7ce;position:relative;z-index:1}
+.o-steps .on i{background:var(--ink);border-color:var(--ink)}
+.o-steps .cur i{background:var(--oc);border-color:var(--ink);box-shadow:0 0 0 4px rgba(28,26,31,.08)}
+.o-steps span{font:500 9.5px/1.2 'DM Mono',monospace;text-transform:uppercase;letter-spacing:.02em;color:rgba(28,26,31,.45);overflow-wrap:anywhere}
+.o-steps .on span{color:var(--ink)}
+.o-meta{font:500 11px/1.3 'DM Mono',monospace;text-transform:uppercase;letter-spacing:.03em;color:rgba(28,26,31,.6)}
+.o-items{display:grid;gap:8px;padding:12px 0;border-top:1px dashed #e2d9d0;border-bottom:1px dashed #e2d9d0}
+.o-items div{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:9px;font:500 13px/1.3 Inter,sans-serif}
+.o-items i{width:10px;height:10px;border-radius:3px}
+.o-items em{font:500 12px/1 'DM Mono',monospace;font-style:normal;white-space:nowrap}
+.o-sub{display:flex;justify-content:space-between;font:500 12px/1 'DM Mono',monospace;color:rgba(28,26,31,.6)}
+.o-tot{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.o-tot span{font:500 11px/1 'DM Mono',monospace;text-transform:uppercase;letter-spacing:.06em;color:rgba(28,26,31,.6)}
+.o-tot b{font:400 22px/1 'Archivo Black',sans-serif}
+.o-act{display:grid;gap:8px}
+.o-rep{display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:99px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font:600 14px/1 Inter,sans-serif;cursor:pointer}
+.o-rep svg{width:16px;height:16px}.o-rep:active{transform:scale(.98)}
 </style>
 </head>
 <body>
@@ -444,7 +490,7 @@ var TX={
   name:'Ismingiz',phone:'Telefon',addr:'Manzil',note:'Izoh (ixtiyoriy)',pay:'Toʻlov usuli',click:'Click orqali onlayn',cash:'Naqd pul, olganda',
   payClick:'Click orqali toʻlash',confirm:'Buyurtmani tasdiqlash',eName:'Ismingizni kiriting',ePhone:'Telefon raqamini toʻliq kiriting',eAddr:'Manzilni kiriting',
   clickTitle:'Click toʻlov sahifasi',clickDemo:'Demo: haqiqiy ishga tushirishda mijoz Click sahifasiga oʻtadi, buyurtma serveringiz Click javobini olgach toʻlangan deb belgilanadi.',
-  clickPay:'Toʻlovni tasdiqlash (demo)',cancel:'Bekor qilish',thanks:'Buyurtma qabul qilindi',orderNo:'Buyurtma raqami',thanksText:'rahmat! Buyurtma tayyor boʻlganda Telegramda xabar beramiz.',paid:'Toʻlandi (Click)',unpaid:'Toʻlov: olganda',back:'Orqaga',pcs:'dona',close:'Yopish',items:'mahsulot',catalog:'Katalog',myOrders:'Buyurtmalarim',noOrders:'Hozircha buyurtmalar yoʻq',noOrdersSub:'Birinchi buyurtmangiz shu yerda koʻrinadi.',stNew:'Qabul qilindi',stAccepted:'Tayyorlanmoqda',stShipping:'Yoʻlda',stPickup:'Olib ketishga tayyor',stDone:'Yetkazildi',stDonePick:'Olib ketildi',repeat:'Takrorlash',payOpen:'Click orqali toʻlash',payNote:'Toʻlovdan keyin buyurtma holati avtomatik yangilanadi.',notPaid:'Toʻlanmagan',errGeneric:'Xatolik yuz berdi. Qayta urinib koʻring.',errTg:'Doʻkonni Telegram ichida oching.',errPromo:'Bu promokod faqat birinchi buyurtma uchun. Chegirmasiz rasmiylashtirishingiz mumkin.',errStock:'Tanlangan variant tugagan.',errPromoBad:'Promokod notoʻgʻri.',ordersErr:'Buyurtmalarni yuklab boʻlmadi.',stCancelled:'Bekor qilindi',skip:'Oʻtkazib yuborish',pick:'Tanlash',shopH1:'Bir chashka',shopH2:'oling',shopCap:'Har kuni yangi damlangan qahva va shirinliklar. Tanlang, qolganini biz qilamiz.',copy:'Nusxalash',copied:'Nusxalandi',navTop:'Bosh sahifa',navMenu:'Menyu'},
+  clickPay:'Toʻlovni tasdiqlash (demo)',cancel:'Bekor qilish',thanks:'Buyurtma qabul qilindi',orderNo:'Buyurtma raqami',thanksText:'rahmat! Buyurtma tayyor boʻlganda Telegramda xabar beramiz.',paid:'Toʻlandi (Click)',unpaid:'Toʻlov: olganda',back:'Orqaga',pcs:'dona',close:'Yopish',items:'mahsulot',catalog:'Katalog',myOrders:'Buyurtmalarim',noOrders:'Hozircha buyurtmalar yoʻq',noOrdersSub:'Birinchi buyurtmangiz shu yerda koʻrinadi.',stNew:'Qabul qilindi',stAccepted:'Tayyorlanmoqda',stShipping:'Yoʻlda',stPickup:'Olib ketishga tayyor',stDone:'Yetkazildi',stDonePick:'Olib ketildi',repeat:'Takrorlash',payOpen:'Click orqali toʻlash',payNote:'Toʻlovdan keyin buyurtma holati avtomatik yangilanadi.',notPaid:'Toʻlanmagan',errGeneric:'Xatolik yuz berdi. Qayta urinib koʻring.',errTg:'Doʻkonni Telegram ichida oching.',errPromo:'Bu promokod faqat birinchi buyurtma uchun. Chegirmasiz rasmiylashtirishingiz mumkin.',errStock:'Tanlangan variant tugagan.',errPromoBad:'Promokod notoʻgʻri.',ordersErr:'Buyurtmalarni yuklab boʻlmadi.',stCancelled:'Bekor qilindi',oActive:'Faol',oTotal:'ta buyurtma',skip:'Oʻtkazib yuborish',pick:'Tanlash',shopH1:'Bir chashka',shopH2:'oling',shopCap:'Har kuni yangi damlangan qahva va shirinliklar. Tanlang, qolganini biz qilamiz.',copy:'Nusxalash',copied:'Nusxalandi',navTop:'Bosh sahifa',navMenu:'Menyu'},
  ru:{tagline:'Кофе и десерты',promoTitle:'-10% на первый заказ',promoText:'Введите промокод в корзине',search:'Поиск по меню',sampleNote:'',
   all:'Все',sortPop:'Популярные',sortAsc:'Сначала дешевле',sortDesc:'Сначала дороже',anySize:'Любой размер',size:'Объём',color:'Цвет',from:'от',
   cat:{coffee:'Кофе',cold:'Холодные напитки',tea:'Чай',dessert:'Десерты',food:'Сэндвичи'},
@@ -455,7 +501,7 @@ var TX={
   name:'Ваше имя',phone:'Телефон',addr:'Адрес',note:'Комментарий (по желанию)',pay:'Способ оплаты',click:'Онлайн через Click',cash:'Наличными при получении',
   payClick:'Оплатить через Click',confirm:'Подтвердить заказ',eName:'Введите имя',ePhone:'Введите номер полностью',eAddr:'Введите адрес',
   clickTitle:'Страница оплаты Click',clickDemo:'Демо: в рабочей версии клиент переходит на страницу Click, а заказ помечается оплаченным, когда ваш сервер получит ответ от Click.',
-  clickPay:'Подтвердить оплату (демо)',cancel:'Отмена',thanks:'Заказ принят',orderNo:'Номер заказа',thanksText:'спасибо! Когда заказ будет готов, мы напишем вам в Telegram.',paid:'Оплачено (Click)',unpaid:'Оплата: при получении',back:'Назад',pcs:'шт.',close:'Закрыть',items:'товара',catalog:'Каталог',myOrders:'Мои заказы',noOrders:'Заказов пока нет',noOrdersSub:'Ваш первый заказ появится здесь.',stNew:'Принят',stAccepted:'Готовится',stShipping:'В пути',stPickup:'Готов к выдаче',stDone:'Доставлен',stDonePick:'Выдан',repeat:'Повторить',payOpen:'Оплатить через Click',payNote:'После оплаты статус заказа обновится автоматически.',notPaid:'Не оплачен',errGeneric:'Произошла ошибка. Попробуйте ещё раз.',errTg:'Откройте магазин внутри Telegram.',errPromo:'Этот промокод только для первого заказа. Можно оформить без скидки.',errStock:'Выбранный вариант закончился.',errPromoBad:'Промокод неверный.',ordersErr:'Не удалось загрузить заказы.',stCancelled:'Отменён',skip:'Пропустить',pick:'Выбрать',shopH1:'Возьми',shopH2:'чашку',shopCap:'Свежий кофе и десерты каждый день. Выбирайте, остальное сделаем мы.',copy:'Скопировать',copied:'Скопировано',navTop:'Главная',navMenu:'Меню'}
+  clickPay:'Подтвердить оплату (демо)',cancel:'Отмена',thanks:'Заказ принят',orderNo:'Номер заказа',thanksText:'спасибо! Когда заказ будет готов, мы напишем вам в Telegram.',paid:'Оплачено (Click)',unpaid:'Оплата: при получении',back:'Назад',pcs:'шт.',close:'Закрыть',items:'товара',catalog:'Каталог',myOrders:'Мои заказы',noOrders:'Заказов пока нет',noOrdersSub:'Ваш первый заказ появится здесь.',stNew:'Принят',stAccepted:'Готовится',stShipping:'В пути',stPickup:'Готов к выдаче',stDone:'Доставлен',stDonePick:'Выдан',repeat:'Повторить',payOpen:'Оплатить через Click',payNote:'После оплаты статус заказа обновится автоматически.',notPaid:'Не оплачен',errGeneric:'Произошла ошибка. Попробуйте ещё раз.',errTg:'Откройте магазин внутри Telegram.',errPromo:'Этот промокод только для первого заказа. Можно оформить без скидки.',errStock:'Выбранный вариант закончился.',errPromoBad:'Промокод неверный.',ordersErr:'Не удалось загрузить заказы.',stCancelled:'Отменён',oActive:'Активные',oTotal:'заказов всего',skip:'Пропустить',pick:'Выбрать',shopH1:'Возьми',shopH2:'чашку',shopCap:'Свежий кофе и десерты каждый день. Выбирайте, остальное сделаем мы.',copy:'Скопировать',copied:'Скопировано',navTop:'Главная',navMenu:'Меню'}
 };
 
 /* ---------- state ---------- */
@@ -695,20 +741,27 @@ function fmtDate(ts){return new Date(ts*1000).toLocaleString('ru-RU',{day:'2-dig
 function payLabel(o){return o.paid?t('paid'):(o.pay==='click'?t('notPaid'):t('unpaid'))}
 function viewOrders(){
   if(!S.orders.length){
-    return head(t('myOrders'))+'<div class="sheet-b"><div class="center"><b>'+t('noOrders')+'</b><p class="desc" style="margin:0">'+t('noOrdersSub')+'</p></div></div><div class="sheet-f"><button type="button" class="btn" data-a="close">'+t('toCatalog')+'</button></div>';
+    return head(t('myOrders'))+'<div class="sheet-b"><div class="o-empty"><div class="o-big">00</div><b>'+t('noOrders')+'</b><p class="desc" style="margin:0">'+t('noOrdersSub')+'</p></div></div><div class="sheet-f"><button type="button" class="btn" data-a="close">'+t('toCatalog')+'</button></div>';
   }
-  var L=S.lang;
+  var L=S.lang,act=S.orders.filter(function(o){var k=stageIdx(o);return k>=0&&k<3}).length;
+  var top='<div class="o-top"><div class="o-big">'+String(S.orders.length).padStart(2,'0')+'</div><div class="o-tl"><b>'+t('oTotal')+'</b><span>'+t('oActive')+': '+act+'</span></div></div>';
   var list=S.orders.map(function(o,i){
-    var k=stageIdx(o);
-    return '<div class="ord"><div class="ord-h"><b>#'+o.no+'</b><span class="pill'+(k===3?' done':'')+'">'+stageLabel(o)+'</span></div>'+
-      '<div class="prog">'+[0,1,2,3].map(function(j){return '<i class="'+(j<=k?'on':'')+'"></i>'}).join('')+'</div>'+
-      '<div class="meta">'+fmtDate(o.created)+' · '+(o.delivery==='pickup'?t('pickup'):t('courier'))+' · '+payLabel(o)+'</div>'+
-      o.items.map(function(it){return '<div class="sum meta"><span>'+esc(it.n[L])+sz(it.size)+' × '+it.qty+'</span><span>'+money(it.sum)+'</span></div>'}).join('')+
-      sumLines(o)+'<div class="sum total"><span>'+t('total')+'</span><span>'+money(o.total)+'</span></div>'+
-      (o.pay_url?'<button type="button" class="btn" data-a="payOrder" data-no="'+o.no+'">'+t('payOpen')+'</button>':'')+
-      '<button type="button" class="btn ghost" data-a="repeat" data-i="'+i+'">'+t('repeat')+'</button></div>';
+    var k=stageIdx(o),pk=o.delivery==='pickup',first=P.filter(function(p){return p.id===(o.items[0]||{}).id})[0];
+    var col=k<0?'#c9c3bd':pcol(first);
+    var steps=[t('stNew'),t('stAccepted'),pk?t('stPickup'):t('stShipping'),pk?t('stDonePick'):t('stDone')];
+    return '<div class="o-card'+(k<0?' off':'')+'" style="--oc:'+col+'">'+
+      '<div class="o-band"><div class="o-no"><small>'+t('orderNo')+'</small><b>#'+o.no+'</b></div>'+(first?'<div class="o-art">'+artOf(first)+'</div>':'')+'</div>'+
+      '<div class="o-body"><div class="o-row"><span class="o-st'+(k===3?' done':'')+'"><i></i>'+stageLabel(o)+'</span><span class="o-date">'+fmtDate(o.created)+'</span></div>'+
+      (k>=0?'<div class="o-steps">'+steps.map(function(s,j){return '<div class="'+(j<=k?'on':'')+(j===k?' cur':'')+'" title="'+esc(s)+'"><i></i></div>'}).join('')+'</div>':'')+
+      '<div class="o-meta">'+(pk?t('pickup'):t('courier'))+' · '+payLabel(o)+'</div>'+
+      '<div class="o-items">'+o.items.map(function(it){var pp=P.filter(function(p){return p.id===it.id})[0];return '<div><i style="background:'+pcol(pp)+'"></i><span>'+esc(it.n[L])+sz(it.size)+' × '+it.qty+'</span><em>'+money(it.sum)+'</em></div>'}).join('')+'</div>'+
+      (o.discount?'<div class="o-sub"><span>'+t('disc')+'</span><span>−'+money(o.discount)+'</span></div>':'')+
+      (o.delivery==='courier'?'<div class="o-sub"><span>'+t('ship')+'</span><span>'+(o.shipping?money(o.shipping):t('free'))+'</span></div>':'')+
+      '<div class="o-tot"><span>'+t('total')+'</span><b>'+money(o.total)+'</b></div>'+
+      '<div class="o-act">'+(o.pay_url?'<button type="button" class="btn" data-a="payOrder" data-no="'+o.no+'">'+t('payOpen')+'</button>':'')+
+      '<button type="button" class="o-rep" data-a="repeat" data-i="'+i+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>'+t('repeat')+'</button></div></div></div>';
   }).join('');
-  return head(t('myOrders'))+'<div class="sheet-b">'+list+'</div><div class="sheet-f"><button type="button" class="btn" data-a="close">'+t('toCatalog')+'</button></div>';
+  return head(t('myOrders'))+'<div class="sheet-b o-list">'+top+list+'</div><div class="sheet-f"><button type="button" class="btn" data-a="close">'+t('toCatalog')+'</button></div>';
 }
 function viewDone(){
   var o=S.order;
