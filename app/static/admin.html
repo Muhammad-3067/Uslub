@@ -220,6 +220,8 @@ function renderSettings(){
     '<input data-l="'+list+'" data-i="'+i+'" data-f="uz" value="'+esc(x.uz)+'" placeholder="Oʻzbekcha" maxlength="40"></div>'+
     '<button class="x" data-del="'+list+'" data-i="'+i+'"'+(canDel?'':' disabled')+' aria-label="Удалить">×</button>'+(extra||'')+'</div>'};
   $('#app').innerHTML=
+  '<div class="card"><h2>Дизайн магазина</h2><div class="muted" style="margin-bottom:10px">Как выглядит Mini App у покупателей. Меняется сразу, заказы и товары не затрагиваются.</div>'+
+    '<div class="row" style="justify-content:flex-start;gap:8px"><button class="b sm'+(META.theme==='stride'?'':' g')+'" data-theme-set="stride">Stride (новый)</button><button class="b sm'+(META.theme==='classic'?'':' g')+'" data-theme-set="classic">Классический</button></div></div>'+
   '<div class="card"><h2>Промокоды</h2><div class="muted" style="margin-bottom:10px">Первый действующий промокод показывается на баннере в магазине. Можно задать минимальную сумму заказа и сделать код только для новых клиентов. Латинские буквы и цифры, например KOFE15.</div>'+
     (D.promos.length?D.promos.map(function(x,i){return '<div class="pr"><input data-pc="'+i+'" value="'+esc(x.code)+'" placeholder="KOFE15" maxlength="20" autocapitalize="characters">'+
       '<input data-pp="'+i+'" type="number" inputmode="numeric" min="1" max="90" value="'+(x.percent||'')+'" placeholder="%">'+
@@ -243,6 +245,8 @@ function renderSettings(){
   $$('[data-sz]').forEach(function(inp){inp.oninput=function(){D.sizes[+inp.dataset.sz]=inp.value}});
   $$('[data-pc]').forEach(function(inp){inp.oninput=function(){var v=inp.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(v!==inp.value)inp.value=v;D.promos[+inp.dataset.pc].code=v}});
   $$('[data-pp]').forEach(function(inp){inp.oninput=function(){D.promos[+inp.dataset.pp].percent=+inp.value||0}});
+  $$('[data-theme-set]').forEach(function(b){b.onclick=function(){var th=b.dataset.themeSet;if(th===META.theme)return;
+    withBusy('Сохранение…',api('/api/admin/settings/theme',{method:'PUT',body:{theme:th}}).then(function(){return loadAll()})).then(function(){draft=null;renderSettings();toast(th==='stride'?'Включён дизайн Stride':'Включён классический дизайн')}).catch(fail)}});
   $$('[data-pm]').forEach(function(inp){inp.oninput=function(){D.promos[+inp.dataset.pm].min_sum=+inp.value||0}});
   $$('[data-pf]').forEach(function(inp){inp.onchange=function(){D.promos[+inp.dataset.pf].first_only=inp.checked}});
   $$('[data-pa]').forEach(function(inp){inp.onchange=function(){D.promos[+inp.dataset.pa].active=inp.checked}});

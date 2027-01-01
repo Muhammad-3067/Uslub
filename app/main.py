@@ -75,9 +75,29 @@ def page(name):
     return FileResponse(os.path.join(STATIC, name), headers={"Cache-Control": "no-cache"})
 
 
+THEMES = {"stride": "stride.html", "classic": "index.html"}
+
+
+def get_theme():
+    with conn() as c:
+        r = c.execute("SELECT value FROM settings WHERE key='ui_theme'").fetchone()
+    t = json.loads(r[0]) if r else "stride"
+    return t if t in THEMES else "stride"
+
+
 @app.get("/", include_in_schema=False)
 async def index():
+    return page(THEMES[get_theme()])
+
+
+@app.get("/classic", include_in_schema=False)
+async def classic_page():
     return page("index.html")
+
+
+@app.get("/stride", include_in_schema=False)
+async def stride_page():
+    return page("stride.html")
 
 
 @app.get("/owner", include_in_schema=False)
@@ -260,7 +280,7 @@ async def admin_meta(me=Depends(admin)):
         x["used"] = x["key"] in used_cats
     for x in st["kinds"]:
         x["used"] = x["key"] in used_kinds
-    return dict(st, promos=promos, delivery=dv, is_owner=me["id"] in core.OWNER_IDS, shop_name=core.SHOP_NAME, statuses=core.STATUSES)
+    return dict(st, promos=promos, delivery=dv, theme=get_theme(), is_owner=me["id"] in core.OWNER_IDS, shop_name=core.SHOP_NAME, statuses=core.STATUSES)
 
 
 class NameIn(BaseModel):
@@ -386,6 +406,17 @@ async def admin_cleanup_orders(body: CleanupIn, _=Depends(admin)):
     with conn() as c:
         n = _forget_orders(c, "status=?", (body.status,))
     return {"deleted": n}
+
+
+class ThemeIn(BaseModel):
+    theme: Literal["stride", "classic"]
+
+
+@app.put("/api/admin/settings/theme")
+async def admin_set_theme(body: ThemeIn, _=Depends(admin)):
+    with conn() as c:
+        core.set_setting(c, "ui_theme", body.theme)
+    return {"ok": True, "theme": body.theme}
 
 
 class DeliveryIn(BaseModel):
